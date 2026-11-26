@@ -45,8 +45,40 @@
   "error": {
     "loading": "Recherche du poêle…",
     "no_stove": "Aucun poêle Invicta dans Home Assistant",
-    "several_stoves": "Plusieurs poêles Invicta : en choisir un avec device_id",
+    "several_stoves": "Plusieurs poêles Invicta : en choisir un dans les réglages de la carte",
     "no_status": "L'entité d'état du poêle est introuvable",
     "command_failed": "La commande a échoué"
+  },
+  "picker": {
+    "name": "Poêle à granulés Invicta",
+    "description": "Dessin du poêle avec sa flamme en direct, valeurs et commandes (intégration Invicta)."
+  },
+  "editor": {
+    "device_id": "Poêle",
+    "name": "Titre",
+    "color": "Couleur du poêle",
+    "flame_resolution": "Détail de la flamme",
+    "read_only": "Valeurs seules, sans commandes",
+    "entities": "Entités (avancé)",
+    "colors": {
+      "red": "Rouge",
+      "black": "Noir",
+      "grey": "Gris"
+    },
+    "entity": {
+      "thermostat": "Thermostat",
+      "power_switch": "Interrupteur marche/arrêt",
+      "power": "Puissance",
+      "fan": "Ventilation",
+      "status": "État",
+      "alarms": "Alarmes",
+      "offline": "Module hors ligne"
+    },
+    "help": {
+      "device_id": "Facultatif quand Home Assistant n’a qu’un poêle Invicta.",
+      "name": "Par défaut, le nom du poêle.",
+      "flame_resolution": "De 1 à 4 : plus de détail demande un peu plus de processeur.",
+      "entities": "La carte trouve seule les entités du poêle : n’en choisir une que pour la remplacer."
+    }
   }
 }

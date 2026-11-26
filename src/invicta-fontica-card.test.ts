@@ -79,6 +79,14 @@ describe('invicta-fontica-card', () => {
     expect(window.customCards).toContainEqual(expect.objectContaining({ type: 'invicta-fontica-card' }));
   });
 
+  it('fills a section of the dashboard, half of it at least', () => {
+    expect(new InvictaFonticaCard().getGridOptions()).toEqual({ columns: 12, rows: 'auto', min_columns: 6 });
+  });
+
+  it('is shown with a live preview in the card picker', () => {
+    expect(window.customCards).toContainEqual(expect.objectContaining({ type: 'invicta-fontica-card', preview: true }));
+  });
+
   it('rejects a missing configuration', () => {
     const card = new InvictaFonticaCard();
     expect(() => card.setConfig(undefined as never)).toThrow('Invalid configuration');
@@ -102,6 +110,13 @@ describe('rendering', () => {
   it('translates the active alarms', async () => {
     const card = await mount(fakeHass('Alarm', 'No pellets'));
     expect(text(card)).toContain('Plus de granulés');
+  });
+
+  it('shows the stove model while the module keeps its default name', async () => {
+    const hass = fakeHass('Standby', 'No alarm', 'en');
+    hass.devices = { stove1: { id: 'stove1', name: 'NO NAME', manufacturer: 'Invicta', model: 'Fontica 8' } };
+    const card = await mount(hass);
+    expect(card.shadowRoot!.querySelector('.card-header')!.textContent).toBe('Invicta Fontica 8');
   });
 
   it('uses the configured name', async () => {

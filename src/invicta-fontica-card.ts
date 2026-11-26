@@ -46,6 +46,7 @@ import {
   type ServiceCall,
 } from './commands';
 import { CARD_VERSION } from './const';
+import { loadHaForm } from './editor';
 import { localize } from './localize/localize';
 
 console.info(
@@ -56,17 +57,22 @@ console.info(
 
 declare global {
   interface Window {
-    customCards?: { type: string; name: string; description: string }[];
+    customCards?: { type: string; name: string; description: string; preview?: boolean; documentationURL?: string }[];
   }
 }
 
-// Make the card available in the dashboard card picker.
+// Make the card available in the dashboard card picker, with a live preview.
 window.customCards = window.customCards || [];
 window.customCards.push({
   type: 'invicta-fontica-card',
-  name: 'Invicta Fontica Stove Card',
-  description: 'A card to see and manage Invicta Fontica pellet stove',
+  name: localize('picker.name'),
+  description: localize('picker.description'),
+  preview: true,
+  documentationURL: 'https://github.com/docteurzoidberg/ha-lovelace-invicta',
 });
+
+/** Name the Winet module gives itself until the user renames it. */
+const MODULE_DEFAULT_NAME = 'NO NAME';
 
 /** Time constant of the flame transitions, in milliseconds. */
 const FLAME_EASING_MS = 1500;
@@ -85,8 +91,14 @@ const unit = (value: number | undefined, suffix: string) => (value === undefined
 
 @customElement('invicta-fontica-card')
 export class InvictaFonticaCard extends LitElement {
+  /** A new card finds the stove by itself when Home Assistant has a single one. */
   public static getStubConfig(): Record<string, unknown> {
     return {};
+  }
+
+  public static async getConfigElement(): Promise<HTMLElement> {
+    await loadHaForm();
+    return document.createElement('invicta-fontica-card-editor');
   }
 
   @property({ attribute: false }) public hass!: HomeAssistant;
@@ -158,7 +170,11 @@ export class InvictaFonticaCard extends LitElement {
   private _title(): string {
     if (this.config.name) return this.config.name;
     const device = this._deviceId ? this.hass?.devices?.[this._deviceId] : undefined;
-    return device?.name_by_user || device?.name || 'Invicta Fontica';
+    if (device?.name_by_user) return device.name_by_user;
+    if (device?.name && device.name !== MODULE_DEFAULT_NAME) return device.name;
+    // The module keeps "NO NAME" until renamed in its web UI: show the stove model instead.
+    const model = [device?.manufacturer, device?.model].filter(Boolean).join(' ');
+    return model || 'Invicta Fontica';
   }
 
   private _view(): StoveView | undefined {
@@ -217,8 +233,14 @@ export class InvictaFonticaCard extends LitElement {
     this.config = { ...config };
   }
 
+  /** Height in rows of 50 px, for masonry dashboards. */
   public getCardSize(): number {
-    return 6;
+    return 8;
+  }
+
+  /** Size in sections dashboards: full width by default, half a section at least, height from the content. */
+  public getGridOptions(): { columns: number; rows: 'auto'; min_columns: number } {
+    return { columns: 12, rows: 'auto', min_columns: 6 };
   }
 
   public connectedCallback(): void {
