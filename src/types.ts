@@ -12,6 +12,8 @@ export interface InvictaFonticaCardConfig extends LovelaceCardConfig {
   color?: StoveColor;
   /** Flame detail: the 10 x 16 prototype grid times 1 to 4 (default 2, 20 x 32 pixels). */
   flame_resolution?: FlameResolution;
+  /** Show the values only, without any command (for example on a wall tablet). */
+  read_only?: boolean;
   /** Replace the entity found for a role (rarely needed). */
   entities?: StoveEntities;
 }

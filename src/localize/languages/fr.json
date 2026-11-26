@@ -10,7 +10,15 @@
     "fan": "Ventilation",
     "alarms": "Alarmes",
     "no_alarm": "Aucune",
-    "unavailable": "Poêle indisponible"
+    "unavailable": "Poêle indisponible",
+    "decrease": "Baisser",
+    "increase": "Augmenter",
+    "turn_on": "Allumer",
+    "turn_off": "Éteindre",
+    "confirm_on": "Allumer le poêle ?",
+    "confirm_off": "Éteindre le poêle ?",
+    "confirm": "Confirmer",
+    "cancel": "Annuler"
   },
   "status": {
     "off": "Éteint",
@@ -38,6 +46,7 @@
     "loading": "Recherche du poêle…",
     "no_stove": "Aucun poêle Invicta dans Home Assistant",
     "several_stoves": "Plusieurs poêles Invicta : en choisir un avec device_id",
-    "no_status": "L'entité d'état du poêle est introuvable"
+    "no_status": "L'entité d'état du poêle est introuvable",
+    "command_failed": "La commande a échoué"
   }
 }

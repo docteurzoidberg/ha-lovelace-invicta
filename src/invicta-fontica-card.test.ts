@@ -40,7 +40,7 @@ function fakeHass(status: string, alarms = 'No alarm', language = 'fr'): HomeAss
       Object.keys(IDS).map((id) => [id, { entity_id: id, device_id: 'stove1', platform: 'invicta' }]),
     ),
     devices: { stove1: { id: 'stove1', name: 'NO NAME', name_by_user: 'Poêle du salon' } },
-    callService: vi.fn(),
+    callService: vi.fn(async () => undefined),
     callWS: vi.fn(async ({ entity_ids }: { entity_ids: string[] }) =>
       Object.fromEntries(
         entity_ids.map((id) => [
@@ -156,5 +156,118 @@ describe('rendering', () => {
   it('does not animate when the stove is off', async () => {
     const card = await mount(fakeHass('Off'));
     expect(card.animating).toBe(false);
+  });
+});
+
+describe('commands', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    document.body.replaceChildren();
+  });
+
+  const buttons = (card: InvictaFonticaCard) => [...card.shadowRoot!.querySelectorAll('button')];
+  const button = (card: InvictaFonticaCard, label: string) => {
+    const found = buttons(card).find((b) => (b.getAttribute('aria-label') ?? b.textContent ?? '').includes(label));
+    if (!found) throw new Error(`no button ${label}`);
+    return found;
+  };
+  const click = async (card: InvictaFonticaCard, label: string) => {
+    button(card, label).click();
+    await card.updateComplete;
+  };
+
+  it('groups quick clicks into one write, after the delay of the web UI', async () => {
+    const hass = fakeHass('Working', 'No alarm', 'en');
+    const card = await mount(hass);
+    vi.useFakeTimers();
+    await click(card, 'Increase: Set point');
+    await click(card, 'Increase: Set point');
+    await click(card, 'Increase: Set point');
+    expect(text(card)).toContain('22 °C');
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(hass.callService).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(300);
+    expect(hass.callService).toHaveBeenCalledTimes(1);
+    expect(hass.callService).toHaveBeenCalledWith('climate', 'set_temperature', {
+      entity_id: 'climate.stove_thermostat',
+      temperature: 22,
+    });
+  });
+
+  it('writes the power and the fan through their entities', async () => {
+    const hass = fakeHass('Working', 'No alarm', 'en');
+    const card = await mount(hass);
+    vi.useFakeTimers();
+    await click(card, 'Decrease: Power');
+    await click(card, 'Increase: Fan');
+    await vi.advanceTimersByTimeAsync(1250);
+    expect(hass.callService).toHaveBeenCalledWith('number', 'set_value', {
+      entity_id: 'number.stove_power_control',
+      value: 2,
+    });
+    expect(hass.callService).toHaveBeenCalledWith('fan', 'set_percentage', {
+      entity_id: 'fan.stove_fan',
+      percentage: 80,
+    });
+  });
+
+  it('disables a button at the bound of its value', async () => {
+    const hass = fakeHass('Working', 'No alarm', 'en');
+    const card = await mount(hass);
+    await click(card, 'Decrease: Power');
+    expect(button(card, 'Decrease: Power').disabled).toBe(true);
+    expect(button(card, 'Increase: Power').disabled).toBe(false);
+  });
+
+  it('asks before turning the stove off', async () => {
+    const hass = fakeHass('Working', 'No alarm', 'en');
+    const card = await mount(hass);
+    await click(card, 'Turn off');
+    expect(text(card)).toContain('Turn the stove off?');
+    await click(card, 'Cancel');
+    expect(hass.callService).not.toHaveBeenCalled();
+    await click(card, 'Turn off');
+    await click(card, 'Confirm');
+    expect(hass.callService).toHaveBeenCalledWith('switch', 'turn_off', { entity_id: 'switch.stove_turn_on' });
+    expect(button(card, '…').disabled).toBe(true);
+  });
+
+  it('waits for the end of the final cleaning before another on/off', async () => {
+    const card = await mount(fakeHass('Final cleaning', 'No alarm', 'en'));
+    expect(button(card, 'Turn off').disabled).toBe(true);
+  });
+
+  it('turns the stove on after confirmation', async () => {
+    const hass = fakeHass('Off', 'No alarm', 'en');
+    hass.states['switch.stove_turn_on'] = { ...hass.states['switch.stove_turn_on'], state: 'off' };
+    const card = await mount(hass);
+    await click(card, 'Turn on');
+    expect(text(card)).toContain('Turn the stove on?');
+    await click(card, 'Confirm');
+    expect(hass.callService).toHaveBeenCalledWith('switch', 'turn_on', { entity_id: 'switch.stove_turn_on' });
+  });
+
+  it('shows a failed command', async () => {
+    const hass = fakeHass('Working', 'No alarm', 'en');
+    hass.callService = vi.fn(async () => Promise.reject(new Error('refused')));
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const card = await mount(hass);
+    await click(card, 'Turn off');
+    await click(card, 'Confirm');
+    await vi.waitFor(() => expect(text(card)).toContain('The command failed'));
+    expect(text(card)).toContain('Turn off');
+  });
+
+  it('has no command in read-only mode', async () => {
+    const card = await mount(fakeHass('Working'), { read_only: true });
+    expect(buttons(card)).toHaveLength(0);
+    expect(text(card)).toContain('20.5 °C');
+  });
+
+  it('rejects a read_only that is not a boolean', () => {
+    const card = new InvictaFonticaCard();
+    expect(() => card.setConfig({ type: 'custom:invicta-fontica-card', read_only: 'yes' as never })).toThrow(
+      'read_only',
+    );
   });
 });

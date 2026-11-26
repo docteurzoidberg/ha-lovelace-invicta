@@ -33,6 +33,18 @@ import {
   type FlameResolution,
   type FlameTarget,
 } from './flame';
+import {
+  CONFIRM_TIMEOUT_MS,
+  PendingWrites,
+  controlCall,
+  controlEntity,
+  powerCall,
+  rangeOf,
+  stepValue,
+  valueOf,
+  type Control,
+  type ServiceCall,
+} from './commands';
 import { CARD_VERSION } from './const';
 import { localize } from './localize/localize';
 
@@ -62,6 +74,14 @@ const FLAME_EASING_MS = 1500;
 const BREATHING_MS = 9000;
 
 const percent = (value: number, total: number) => `${(value / total) * 100}%`;
+/**
+ * True when the stove reached the on/off state asked. Turning off goes through the final
+ * cleaning, during which the integration still reports the stove as on.
+ */
+const reached = (view: StoveView, on: boolean) => (on ? view.on : !view.on || shuttingDown(view));
+/** The stove is shutting down: another 022 toggle could light it again, so the button waits. */
+const shuttingDown = (view: StoveView) => view.status === 'final_cleaning';
+const unit = (value: number | undefined, suffix: string) => (value === undefined ? '—' : `${value}${suffix}`);
 
 @customElement('invicta-fontica-card')
 export class InvictaFonticaCard extends LitElement {
@@ -79,7 +99,28 @@ export class InvictaFonticaCard extends LitElement {
   /** Translation key of a resolution error. */
   @state() private _error?: string;
 
+  /** Translation key of the last failed command, shown until the next command. */
+  @state() private _commandError?: string;
+
+  /** On/off confirmation asked: the state to switch to. */
+  @state() private _confirming?: boolean;
+
+  /** On/off sent: the state the switch should reach. */
+  @state() private _switching?: boolean;
+
   @query('canvas') private _canvas?: HTMLCanvasElement;
+
+  private _switchTimer?: ReturnType<typeof setTimeout>;
+
+  private _writes = new PendingWrites(
+    (control, value) => {
+      const entityId = this._entities && controlEntity(control, this._entities);
+      if (!entityId) return Promise.reject(new Error(`no entity for ${control}`));
+      return this._call(controlCall(control, entityId, value));
+    },
+    () => this.requestUpdate(),
+    (_control, error) => this._fail(error),
+  );
 
   private _deviceId?: string;
 
@@ -170,6 +211,9 @@ export class InvictaFonticaCard extends LitElement {
     if (config.flame_resolution !== undefined && !isFlameResolution(config.flame_resolution)) {
       throw new Error(`${localize('common.invalid_configuration')}: flame_resolution (1, 2, 3, 4)`);
     }
+    if (config.read_only !== undefined && typeof config.read_only !== 'boolean') {
+      throw new Error(`${localize('common.invalid_configuration')}: read_only (true, false)`);
+    }
     this.config = { ...config };
   }
 
@@ -194,6 +238,8 @@ export class InvictaFonticaCard extends LitElement {
     this._observer?.disconnect();
     this._observer = undefined;
     this._stopAnimation();
+    this._writes.flush();
+    this._confirming = undefined;
   }
 
   protected shouldUpdate(changed: PropertyValues<this>): boolean {
@@ -204,6 +250,15 @@ export class InvictaFonticaCard extends LitElement {
     const old = changed.get('hass') as HomeAssistant | undefined;
     if (!old || old.language !== this.hass.language) return true;
     return watchedIds(this._entities ?? {}).some((id) => old.states[id] !== this.hass.states[id]);
+  }
+
+  protected willUpdate(): void {
+    const view = this._view();
+    if (!view) return;
+    for (const control of ['setpoint', 'power', 'fan'] as Control[]) {
+      this._writes.settle(control, valueOf(control, view));
+    }
+    if (this._switching !== undefined && reached(view, this._switching)) this._endSwitching();
   }
 
   protected updated(): void {
@@ -278,6 +333,63 @@ export class InvictaFonticaCard extends LitElement {
     drawFlame(ctx, Math.floor((time * FLAME_FPS) / 1000), flameParams(this._intensity, breathing), this._resolution());
   }
 
+  // ----- commands -----
+
+  private _call({ domain, service, data }: ServiceCall): Promise<unknown> {
+    // A promise in every case, even if the call throws before sending anything.
+    return Promise.resolve().then(() => this.hass.callService(domain, service, data));
+  }
+
+  private _fail(error: unknown): void {
+    console.error('invicta-fontica-card: command failed', error);
+    this._commandError = 'error.command_failed';
+  }
+
+  private _readOnly(): boolean {
+    return this.config.read_only === true;
+  }
+
+  /** Value shown for a control: the one chosen by the user until the stove reports it. */
+  private _shown(control: Control, view: StoveView): number | undefined {
+    return this._writes.get(control) ?? valueOf(control, view);
+  }
+
+  private _step(control: Control, direction: 1 | -1): void {
+    const view = this._view();
+    const entityId = this._entities && controlEntity(control, this._entities);
+    if (!view?.available || !entityId || this._readOnly()) return;
+    const current = this._shown(control, view);
+    if (current === undefined) return;
+    const next = stepValue(current, direction, rangeOf(control, this.hass.states[entityId]));
+    if (next === current) return;
+    this._commandError = undefined;
+    this._writes.set(control, next);
+  }
+
+  private _askPower(on: boolean): void {
+    this._commandError = undefined;
+    this._confirming = on;
+  }
+
+  private _confirmPower(): void {
+    const on = this._confirming;
+    const entityId = this._entities?.power_switch;
+    this._confirming = undefined;
+    if (on === undefined || !entityId || this._readOnly()) return;
+    this._switching = on;
+    this._switchTimer = setTimeout(() => this._endSwitching(), CONFIRM_TIMEOUT_MS);
+    this._call(powerCall(entityId, on)).catch((error: unknown) => {
+      this._endSwitching();
+      this._fail(error);
+    });
+  }
+
+  private _endSwitching(): void {
+    clearTimeout(this._switchTimer);
+    this._switchTimer = undefined;
+    this._switching = undefined;
+  }
+
   // ----- rendering -----
 
   protected render() {
@@ -308,7 +420,6 @@ export class InvictaFonticaCard extends LitElement {
     const view = this._view();
     if (!view) return html`<div class="message">${this._t('error.loading')}</div>`;
     if (!view.available) return html`<div class="message warning">${this._t('card.unavailable')}</div>`;
-    const unit = (value: number | undefined, suffix: string) => (value === undefined ? '—' : `${value}${suffix}`);
     const alarms = view.alarms.length
       ? view.alarms.map((text) => localize(`alarm.${text}`, this.hass.language)).join(', ')
       : this._t('card.no_alarm');
@@ -318,14 +429,70 @@ export class InvictaFonticaCard extends LitElement {
         <dt>${this._t('card.temperature')}</dt>
         <dd>${unit(view.temperature, ' °C')}</dd>
         <dt>${this._t('card.setpoint')}</dt>
-        <dd>${unit(view.setpoint, ' °C')}</dd>
+        <dd>${this._renderControl('setpoint', view, ' °C')}</dd>
         <dt>${this._t('card.power')}</dt>
-        <dd>${unit(view.power, '')}</dd>
+        <dd>${this._renderControl('power', view, '')}</dd>
         <dt>${this._t('card.fan')}</dt>
-        <dd>${unit(view.fanPercent, ' %')}</dd>
+        <dd>${this._renderControl('fan', view, ' %')}</dd>
         <dt>${this._t('card.alarms')}</dt>
         <dd class=${view.alarms.length ? 'warning' : ''}>${alarms}</dd>
       </dl>
+      ${this._renderPower(view)}
+      ${this._commandError ? html`<div class="message warning">${this._t(this._commandError)}</div>` : ''}
+    `;
+  }
+
+  /** A value with - and + buttons, or the value alone in read-only mode or without its entity. */
+  private _renderControl(control: Control, view: StoveView, suffix: string) {
+    const value = this._shown(control, view);
+    const text = unit(value, suffix);
+    const entityId = this._entities && controlEntity(control, this._entities);
+    if (this._readOnly() || !entityId) return text;
+    const range = rangeOf(control, this.hass.states[entityId]);
+    const name = this._t(`card.${control}`);
+    const pending = this._writes.get(control) !== undefined;
+    return html`
+      <span class="control">
+        <button
+          class="step"
+          aria-label=${`${this._t('card.decrease')}: ${name}`}
+          ?disabled=${value === undefined || value <= range.min}
+          @click=${() => this._step(control, -1)}
+        >
+          −
+        </button>
+        <span class="value ${pending ? 'pending' : ''}">${text}</span>
+        <button
+          class="step"
+          aria-label=${`${this._t('card.increase')}: ${name}`}
+          ?disabled=${value === undefined || value >= range.max}
+          @click=${() => this._step(control, 1)}
+        >
+          +
+        </button>
+      </span>
+    `;
+  }
+
+  /** On/off button, with a confirmation step: the stove takes minutes to light or to cool down. */
+  private _renderPower(view: StoveView) {
+    if (this._readOnly() || !this._entities?.power_switch) return '';
+    if (this._confirming !== undefined) {
+      return html`
+        <div class="power confirm">
+          <span>${this._t(this._confirming ? 'card.confirm_on' : 'card.confirm_off')}</span>
+          <button class="cancel" @click=${() => (this._confirming = undefined)}>${this._t('card.cancel')}</button>
+          <button class="confirm" @click=${() => this._confirmPower()}>${this._t('card.confirm')}</button>
+        </div>
+      `;
+    }
+    const switching = this._switching !== undefined;
+    return html`
+      <div class="power">
+        <button class="toggle" ?disabled=${switching || shuttingDown(view)} @click=${() => this._askPower(!view.on)}>
+          ${switching ? '…' : this._t(view.on ? 'card.turn_off' : 'card.turn_on')}
+        </button>
+      </div>
     `;
   }
 
@@ -359,6 +526,7 @@ export class InvictaFonticaCard extends LitElement {
           /* Beside the drawing when there is room, below it in a narrow card. */
           flex: 1 1 150px;
           min-width: 0;
+          container-type: inline-size;
         }
         .values .status {
           font-size: 1.2em;
@@ -382,11 +550,91 @@ export class InvictaFonticaCard extends LitElement {
           text-align: right;
           white-space: nowrap;
         }
+        .values .control {
+          display: inline-flex;
+          align-items: center;
+          gap: 4px;
+        }
+        .values .control .value {
+          min-width: 4.2em;
+          text-align: center;
+        }
+        .values .control .pending {
+          color: var(--primary-color);
+          font-weight: 500;
+        }
+        .values button {
+          font: inherit;
+          color: var(--primary-text-color);
+          background: var(--secondary-background-color, #e5e5e5);
+          border: 1px solid var(--divider-color, rgba(0, 0, 0, 0.12));
+          border-radius: 8px;
+          cursor: pointer;
+        }
+        .values button:disabled {
+          cursor: default;
+          opacity: 0.4;
+        }
+        .values button.step {
+          width: 32px;
+          height: 32px;
+          padding: 0;
+          font-size: 1.2em;
+          line-height: 1;
+        }
+        .values .power {
+          display: flex;
+          flex-wrap: wrap;
+          align-items: center;
+          justify-content: flex-end;
+          gap: 8px;
+          margin-top: 12px;
+        }
+        .values .power button {
+          min-height: 36px;
+          padding: 0 16px;
+        }
+        .values .power.confirm span {
+          flex: 1 1 auto;
+        }
+        .values .power button.confirm,
+        .values .power button.toggle {
+          color: var(--text-primary-color, #fff);
+          background: var(--primary-color);
+          border-color: var(--primary-color);
+        }
         .values .message {
           color: var(--secondary-text-color);
         }
         .values .warning {
           color: var(--error-color, #db4437);
+        }
+        /* Too narrow for a label and its buttons on one line: label above, value below.
+           Kept last so that it overrides the rules above. */
+        @container (max-width: 250px) {
+          .values dl {
+            grid-template-columns: minmax(0, 1fr);
+            gap: 0;
+          }
+          .values dd {
+            text-align: left;
+            margin-bottom: 6px;
+          }
+          .values .control {
+            display: flex;
+            gap: 2px;
+          }
+          .values button.step {
+            width: 28px;
+            height: 28px;
+          }
+          .values .control .value {
+            flex: 1 1 auto;
+            min-width: 0;
+          }
+          .values .power {
+            justify-content: flex-start;
+          }
         }
       `,
     ];

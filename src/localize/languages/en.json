@@ -10,7 +10,15 @@
     "fan": "Fan",
     "alarms": "Alarms",
     "no_alarm": "None",
-    "unavailable": "Stove unavailable"
+    "unavailable": "Stove unavailable",
+    "decrease": "Decrease",
+    "increase": "Increase",
+    "turn_on": "Turn on",
+    "turn_off": "Turn off",
+    "confirm_on": "Turn the stove on?",
+    "confirm_off": "Turn the stove off?",
+    "confirm": "Confirm",
+    "cancel": "Cancel"
   },
   "status": {
     "off": "Off",
@@ -38,6 +46,7 @@
     "loading": "Looking for the stove…",
     "no_stove": "No Invicta stove found in Home Assistant",
     "several_stoves": "Several Invicta stoves: choose one with device_id",
-    "no_status": "The status entity of the stove was not found"
+    "no_status": "The status entity of the stove was not found",
+    "command_failed": "The command failed"
   }
 }
