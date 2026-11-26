@@ -38,6 +38,7 @@ export interface HomeAssistant {
   entities?: Record<string, EntityRegistryDisplayEntry>;
   devices?: Record<string, DeviceRegistryEntry>;
   language: string;
+  config?: { unit_system?: { temperature?: string } };
   callService(domain: string, service: string, serviceData?: Record<string, unknown>): Promise<unknown>;
   callWS<T>(message: Record<string, unknown>): Promise<T>;
 }

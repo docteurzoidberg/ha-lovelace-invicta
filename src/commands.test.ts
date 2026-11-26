@@ -52,9 +52,11 @@ describe('stepValue', () => {
     expect(stepValue(95, 1, DEFAULT_RANGES.fan)).toBe(100);
   });
 
-  it('brings a value off the grid back onto it', () => {
-    expect(stepValue(20.3, 1, setpoint)).toBe(21);
-    expect(stepValue(72, -1, DEFAULT_RANGES.fan)).toBe(65);
+  it('goes from a value off the grid to the nearest grid value in the direction', () => {
+    expect(stepValue(21.3, 1, setpoint)).toBe(21.5);
+    expect(stepValue(21.2, -1, setpoint)).toBe(21);
+    expect(stepValue(72, -1, DEFAULT_RANGES.fan)).toBe(70);
+    expect(stepValue(72, 1, DEFAULT_RANGES.fan)).toBe(75);
   });
 });
 
@@ -129,6 +131,14 @@ describe('PendingWrites', () => {
     expect(writes.get('power')).toBe(4);
     writes.settle('power', 4);
     expect(writes.get('power')).toBeUndefined();
+  });
+
+  it('settles a value reported within the tolerance', () => {
+    const { writes } = make();
+    writes.set('setpoint', 70.5);
+    vi.advanceTimersByTime(WRITE_DELAY_MS);
+    writes.settle('setpoint', 70.7, 0.25);
+    expect(writes.get('setpoint')).toBeUndefined();
   });
 
   it('does not settle a value still waiting for its delay', () => {

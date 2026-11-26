@@ -286,3 +286,72 @@ describe('commands', () => {
     );
   });
 });
+
+describe('review fixes', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    document.body.replaceChildren();
+  });
+
+  it('looks up the registry again after a failure', async () => {
+    const hass = fakeHass('Working', 'No alarm', 'en');
+    const lookup = hass.callWS;
+    let calls = 0;
+    hass.callWS = vi.fn(async (message: Record<string, unknown>) => {
+      calls += 1;
+      if (calls === 1) throw new Error('restarting');
+      return lookup(message);
+    }) as HomeAssistant['callWS'];
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    vi.useFakeTimers();
+    const card = document.createElement('invicta-fontica-card') as InvictaFonticaCard;
+    card.setConfig({ type: 'custom:invicta-fontica-card' });
+    card.hass = hass;
+    document.body.append(card);
+    await vi.waitFor(() => expect(text(card)).toContain('No Invicta stove found'));
+    await vi.advanceTimersByTimeAsync(10000);
+    await vi.waitFor(() => expect(text(card)).toContain('Heating'));
+    expect(calls).toBe(2);
+  });
+
+  it('shows the temperatures in the unit of Home Assistant', async () => {
+    const hass = fakeHass('Working', 'No alarm', 'en');
+    hass.config = { unit_system: { temperature: '°F' } };
+    const card = await mount(hass);
+    expect(text(card)).toContain('20.5 °F');
+  });
+
+  it('shows the integration text of an alarm it cannot translate', async () => {
+    const card = await mount(fakeHass('Alarm', 'Some new alarm', 'fr'));
+    expect(text(card)).toContain('Some new alarm');
+  });
+
+  it('drops an on/off confirmation that no longer applies', async () => {
+    const hass = fakeHass('Off', 'No alarm', 'en');
+    hass.states['switch.stove_turn_on'] = { ...hass.states['switch.stove_turn_on'], state: 'off' };
+    const card = await mount(hass);
+    (card.shadowRoot!.querySelector('button.toggle') as HTMLButtonElement).click();
+    await card.updateComplete;
+    expect(text(card)).toContain('Turn the stove on?');
+    card.hass = {
+      ...hass,
+      states: {
+        ...hass.states,
+        'switch.stove_turn_on': { ...hass.states['switch.stove_turn_on'], state: 'on' },
+        'sensor.stove_status': { ...hass.states['sensor.stove_status'], state: 'Working' },
+      },
+    };
+    await card.updateComplete;
+    expect(text(card)).not.toContain('Turn the stove on?');
+    expect(hass.callService).not.toHaveBeenCalled();
+  });
+
+  it('reports no stove for a configured device without entities', async () => {
+    const card = document.createElement('invicta-fontica-card') as InvictaFonticaCard;
+    card.setConfig({ type: 'custom:invicta-fontica-card', device_id: 'removed' });
+    card.hass = fakeHass('Working', 'No alarm', 'en');
+    document.body.append(card);
+    await card.updateComplete;
+    expect(text(card)).toContain('No Invicta stove found');
+  });
+});

@@ -74,6 +74,9 @@ window.customCards.push({
 /** Name the Winet module gives itself until the user renames it. */
 const MODULE_DEFAULT_NAME = 'NO NAME';
 
+/** Delay before looking up the entity registry again after a failure, in milliseconds. */
+const RETRY_MS = 10000;
+
 /** Time constant of the flame transitions, in milliseconds. */
 const FLAME_EASING_MS = 1500;
 /** Period of the slow "breathing" of the flame, in milliseconds. */
@@ -139,6 +142,9 @@ export class InvictaFonticaCard extends LitElement {
   /** What the last resolution was computed from, to resolve again only when it changes. */
   private _resolvedFrom?: string;
 
+  /** Time of the last failed registry lookup: the next try waits RETRY_MS. */
+  private _failedAt?: number;
+
   // ----- flame animation state -----
   private _flame: FlameTarget = flameTarget(undefined);
   private _intensity = 0;
@@ -189,12 +195,19 @@ export class InvictaFonticaCard extends LitElement {
     const ids = deviceId ? deviceEntityIds(this.hass, deviceId) : [];
     const key = JSON.stringify([deviceId, ids, this.config.entities ?? {}, devices.length]);
     if (key === this._resolvedFrom) return;
+    if (this._failedAt !== undefined && Date.now() - this._failedAt < RETRY_MS) return;
     this._resolvedFrom = key;
+    if (deviceId !== this._deviceId) {
+      // Another stove: write what the user chose on the previous one, and forget its entities.
+      this._writes.flush();
+      this._entities = undefined;
+      this._confirming = undefined;
+    }
     this._deviceId = deviceId;
 
-    if (!deviceId) {
+    if (!deviceId || ids.length === 0) {
       this._entities = undefined;
-      this._error = devices.length === 0 ? 'error.no_stove' : 'error.several_stoves';
+      this._error = devices.length > 1 && !deviceId ? 'error.several_stoves' : 'error.no_stove';
       return;
     }
     this._error = undefined;
@@ -205,13 +218,19 @@ export class InvictaFonticaCard extends LitElement {
       })
       .then((entries) => {
         if (this._resolvedFrom !== key) return;
+        this._failedAt = undefined;
         const entities = assignRoles(Object.values(entries), this.config.entities);
         this._entities = entities;
         this._error = entities.status ? undefined : 'error.no_status';
       })
       .catch((err) => {
         console.error('invicta-fontica-card: cannot read the entity registry', err);
-        if (this._resolvedFrom === key) this._error = 'error.no_stove';
+        if (this._resolvedFrom !== key) return;
+        this._error = 'error.no_stove';
+        // Try again on a later update (Home Assistant may be restarting), at most every RETRY_MS.
+        this._resolvedFrom = undefined;
+        this._failedAt = Date.now();
+        setTimeout(() => this.requestUpdate(), RETRY_MS);
       });
   }
 
@@ -271,6 +290,8 @@ export class InvictaFonticaCard extends LitElement {
     // Only hass changed: re-render when one of the stove's states or the language changed.
     const old = changed.get('hass') as HomeAssistant | undefined;
     if (!old || old.language !== this.hass.language) return true;
+    // The title comes from the device: re-render when it is renamed.
+    if (this._deviceId && old.devices?.[this._deviceId] !== this.hass.devices?.[this._deviceId]) return true;
     return watchedIds(this._entities ?? {}).some((id) => old.states[id] !== this.hass.states[id]);
   }
 
@@ -278,9 +299,13 @@ export class InvictaFonticaCard extends LitElement {
     const view = this._view();
     if (!view) return;
     for (const control of ['setpoint', 'power', 'fan'] as Control[]) {
-      this._writes.settle(control, valueOf(control, view));
+      const entityId = this._entities && controlEntity(control, this._entities);
+      const { step } = rangeOf(control, entityId ? this.hass.states[entityId] : undefined);
+      // Half a step: a set point chosen in °F comes back rounded to the 0.5 °C of the stove.
+      this._writes.settle(control, valueOf(control, view), step / 2);
     }
     if (this._switching !== undefined && reached(view, this._switching)) this._endSwitching();
+    if (this._confirming !== undefined && !this._canSwitch(view, this._confirming)) this._confirming = undefined;
   }
 
   protected updated(): void {
@@ -314,7 +339,7 @@ export class InvictaFonticaCard extends LitElement {
   }
 
   private _shouldAnimate(): boolean {
-    return this._moving() && this.isConnected && this._onScreen && this._canvas !== undefined;
+    return this._moving() && this.isConnected && this._onScreen && this._canvas != null;
   }
 
   private _stopAnimation(): void {
@@ -367,6 +392,18 @@ export class InvictaFonticaCard extends LitElement {
     this._commandError = 'error.command_failed';
   }
 
+  /** Translated alarm, or the integration's own text for an alarm the card does not know. */
+  private _alarmText(text: string): string {
+    const key = `alarm.${text}`;
+    const translated = localize(key, this.hass.language);
+    return translated === key ? text : translated;
+  }
+
+  /** Temperature unit of Home Assistant, in which the climate entity gives its values. */
+  private _temperatureUnit(): string {
+    return this.hass.config?.unit_system?.temperature ?? '°C';
+  }
+
   private _readOnly(): boolean {
     return this.config.read_only === true;
   }
@@ -393,11 +430,17 @@ export class InvictaFonticaCard extends LitElement {
     this._confirming = on;
   }
 
+  /** The stove can be switched to this state now. */
+  private _canSwitch(view: StoveView, on: boolean): boolean {
+    return view.available && view.on !== on && !shuttingDown(view);
+  }
+
   private _confirmPower(): void {
     const on = this._confirming;
     const entityId = this._entities?.power_switch;
+    const view = this._view();
     this._confirming = undefined;
-    if (on === undefined || !entityId || this._readOnly()) return;
+    if (on === undefined || !entityId || this._readOnly() || !view || !this._canSwitch(view, on)) return;
     this._switching = on;
     this._switchTimer = setTimeout(() => this._endSwitching(), CONFIRM_TIMEOUT_MS);
     this._call(powerCall(entityId, on)).catch((error: unknown) => {
@@ -443,15 +486,15 @@ export class InvictaFonticaCard extends LitElement {
     if (!view) return html`<div class="message">${this._t('error.loading')}</div>`;
     if (!view.available) return html`<div class="message warning">${this._t('card.unavailable')}</div>`;
     const alarms = view.alarms.length
-      ? view.alarms.map((text) => localize(`alarm.${text}`, this.hass.language)).join(', ')
+      ? view.alarms.map((text) => this._alarmText(text)).join(', ')
       : this._t('card.no_alarm');
     return html`
       <div class="status ${view.alarms.length ? 'warning' : ''}">${this._t(`status.${view.status}`)}</div>
       <dl>
         <dt>${this._t('card.temperature')}</dt>
-        <dd>${unit(view.temperature, ' °C')}</dd>
+        <dd>${unit(view.temperature, ` ${this._temperatureUnit()}`)}</dd>
         <dt>${this._t('card.setpoint')}</dt>
-        <dd>${this._renderControl('setpoint', view, ' °C')}</dd>
+        <dd>${this._renderControl('setpoint', view, ` ${this._temperatureUnit()}`)}</dd>
         <dt>${this._t('card.power')}</dt>
         <dd>${this._renderControl('power', view, '')}</dd>
         <dt>${this._t('card.fan')}</dt>

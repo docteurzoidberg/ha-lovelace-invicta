@@ -71,9 +71,14 @@ export function valueOf(control: Control, view: StoveView): number | undefined {
   }
 }
 
-/** Value one step above (direction 1) or below (-1), on the step grid and within bounds. */
+/**
+ * Next value on the step grid above (direction 1) or below (-1), within bounds. A value off
+ * the grid goes to the nearest grid value in that direction (21.3 by 0.5: 21.5 up, 21.0 down).
+ */
 export function stepValue(value: number, direction: 1 | -1, range: Range): number {
-  const steps = Math.round((value - range.min) / range.step) + direction;
+  const index = (value - range.min) / range.step;
+  const epsilon = 1e-6;
+  const steps = direction > 0 ? Math.floor(index + epsilon) + 1 : Math.ceil(index - epsilon) - 1;
   const next = range.min + steps * range.step;
   // Round away floating point noise (0.5 steps add up exactly, but other steps may not).
   const rounded = Math.round(next * 1000) / 1000;
@@ -154,11 +159,11 @@ export class PendingWrites {
     this._changed();
   }
 
-  /** Forget a sent value once the stove reports it. */
-  public settle(control: Control, reported: number | undefined): void {
+  /** Forget a sent value once the stove reports it, give or take `tolerance`. */
+  public settle(control: Control, reported: number | undefined, tolerance = 0): void {
     const pending = this._pending.get(control);
     if (pending?.phase !== 'sent' || reported === undefined) return;
-    if (Math.abs(reported - pending.value) < 1e-6) {
+    if (Math.abs(reported - pending.value) <= tolerance + 1e-6) {
       this._drop(control);
       this._changed();
     }
