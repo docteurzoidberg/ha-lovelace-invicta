@@ -26,18 +26,22 @@
     "@rollup/plugin-typescript": "^12.3.0",
     "eslint": "^10.15.0",
     "eslint-config-prettier": "^10.1.8",
+    "happy-dom": "^21.0.4",
     "prettier": "^3.10.0",
     "rollup": "^4.68.0",
     "rollup-plugin-serve": "^3.0.0",
     "tslib": "^2.9.0",
     "typescript": "~6.0.0",
-    "typescript-eslint": "^8.74.0"
+    "typescript-eslint": "^8.74.0",
+    "vite": "^8.4.0",
+    "vitest": "^5.1.2"
   },
   "scripts": {
     "start": "rollup -c --watch",
-    "build": "yarn lint && yarn typecheck && yarn rollup",
+    "build": "yarn lint && yarn typecheck && yarn test && yarn rollup",
     "lint": "eslint src",
     "typecheck": "tsc --noEmit",
+    "test": "vitest run",
     "format": "prettier --write src",
     "rollup": "rollup -c"
   },
