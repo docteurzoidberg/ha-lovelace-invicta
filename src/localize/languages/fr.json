@@ -1,8 +1,43 @@
 {
   "common": {
     "version": "Version",
-    "invalid_configuration": "Configuration invalide",
-    "show_warning": "Afficher les warning",
-    "show_error": "Afficher les erreurs"
+    "invalid_configuration": "Configuration invalide"
+  },
+  "card": {
+    "temperature": "Température",
+    "setpoint": "Consigne",
+    "power": "Puissance",
+    "fan": "Ventilation",
+    "alarms": "Alarmes",
+    "no_alarm": "Aucune",
+    "unavailable": "Poêle indisponible"
+  },
+  "status": {
+    "off": "Éteint",
+    "waiting_flame": "Attente de flamme",
+    "power_on": "Allumage",
+    "work": "Chauffe",
+    "brazier_cleaning": "Nettoyage du brasier",
+    "final_cleaning": "Nettoyage final",
+    "standby": "Veille",
+    "alarm": "Alarme",
+    "alarm_memory": "Mémoire d'alarme",
+    "unknown": "Inconnu"
+  },
+  "alarm": {
+    "Smoke probe failure": "Défaut de la sonde de fumées",
+    "Smoke overtemperature": "Surchauffe des fumées",
+    "Extractor malfunction": "Défaut de l'extracteur",
+    "Failed ignition": "Échec d'allumage",
+    "No pellets": "Plus de granulés",
+    "Lack of pressure": "Manque de pression",
+    "Thermal safety": "Sécurité thermique",
+    "Open pellet compartment": "Trappe à granulés ouverte"
+  },
+  "error": {
+    "loading": "Recherche du poêle…",
+    "no_stove": "Aucun poêle Invicta dans Home Assistant",
+    "several_stoves": "Plusieurs poêles Invicta : en choisir un avec device_id",
+    "no_status": "L'entité d'état du poêle est introuvable"
   }
 }

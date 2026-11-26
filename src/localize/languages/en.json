@@ -1,8 +1,43 @@
 {
   "common": {
     "version": "Version",
-    "invalid_configuration": "Invalid configuration",
-    "show_warning": "Show Warning",
-    "show_error": "Show Error"
+    "invalid_configuration": "Invalid configuration"
+  },
+  "card": {
+    "temperature": "Temperature",
+    "setpoint": "Set point",
+    "power": "Power",
+    "fan": "Fan",
+    "alarms": "Alarms",
+    "no_alarm": "None",
+    "unavailable": "Stove unavailable"
+  },
+  "status": {
+    "off": "Off",
+    "waiting_flame": "Waiting for flame",
+    "power_on": "Ignition",
+    "work": "Heating",
+    "brazier_cleaning": "Brazier cleaning",
+    "final_cleaning": "Final cleaning",
+    "standby": "Stand-by",
+    "alarm": "Alarm",
+    "alarm_memory": "Alarm memory",
+    "unknown": "Unknown"
+  },
+  "alarm": {
+    "Smoke probe failure": "Smoke probe failure",
+    "Smoke overtemperature": "Smoke overtemperature",
+    "Extractor malfunction": "Extractor malfunction",
+    "Failed ignition": "Failed ignition",
+    "No pellets": "No pellets",
+    "Lack of pressure": "Lack of pressure",
+    "Thermal safety": "Thermal safety",
+    "Open pellet compartment": "Open pellet compartment"
+  },
+  "error": {
+    "loading": "Looking for the stove…",
+    "no_stove": "No Invicta stove found in Home Assistant",
+    "several_stoves": "Several Invicta stoves: choose one with device_id",
+    "no_status": "The status entity of the stove was not found"
   }
 }
