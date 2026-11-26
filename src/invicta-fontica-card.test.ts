@@ -125,4 +125,36 @@ describe('rendering', () => {
     expect(render).toHaveBeenCalled();
     expect(text(card)).toContain('Éteint');
   });
+
+  it('rejects an unknown colour or flame resolution', () => {
+    const card = new InvictaFonticaCard();
+    expect(() => card.setConfig({ type: 'custom:invicta-fontica-card', color: 'white' as never })).toThrow('color');
+    expect(() => card.setConfig({ type: 'custom:invicta-fontica-card', flame_resolution: 8 as never })).toThrow(
+      'flame_resolution',
+    );
+  });
+
+  it('sizes the flame canvas from the resolution', async () => {
+    const card = await mount(fakeHass('Working'), { flame_resolution: 3, color: 'grey' });
+    const canvas = card.shadowRoot!.querySelector('canvas')!;
+    expect([canvas.width, canvas.height]).toEqual([30, 48]);
+    expect(card.shadowRoot!.querySelector('.drawing')!.getAttribute('style')).toContain('--stove-main: #5d5f63');
+  });
+
+  it('animates while the stove burns and stops when the card is removed', async () => {
+    const card = await mount(fakeHass('Working'));
+    expect(card.animating).toBe(true);
+    card.remove();
+    expect(card.animating).toBe(false);
+  });
+
+  it('shows the flame at its height at once, without a transition from zero', async () => {
+    const card = await mount(fakeHass('Working'));
+    expect((card as unknown as { _intensity: number })._intensity).toBeGreaterThan(0.6);
+  });
+
+  it('does not animate when the stove is off', async () => {
+    const card = await mount(fakeHass('Off'));
+    expect(card.animating).toBe(false);
+  });
 });
