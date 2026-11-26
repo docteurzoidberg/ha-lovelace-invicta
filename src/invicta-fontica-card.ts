@@ -1,17 +1,7 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
-import { LitElement, html, TemplateResult, css, PropertyValues, CSSResultGroup } from 'lit';
-import { query } from 'lit-element';
+import { LitElement, html, css, CSSResultGroup } from 'lit';
+import { customElement, property, query, state } from 'lit/decorators.js';
 
-import { customElement, property, state } from 'lit/decorators';
-import {
-  HomeAssistant,
-  hasConfigOrEntityChanged,
-  ActionHandlerEvent,
-  handleAction,
-  LovelaceCardEditor,
-  getLovelace,
-} from 'custom-card-helpers'; // This is a community maintained npm module with common helper functions/types. https://github.com/custom-cards/custom-card-helpers
-
+import type { HomeAssistant } from './ha-types';
 import type { InvictaFonticaCardConfig } from './types';
 import { CARD_VERSION } from './const';
 import { localize } from './localize/localize';
@@ -23,9 +13,15 @@ console.info(
   'color: white; font-weight: bold; background: dimgray',
 );
 
-// This puts your card into the UI card picker dialog
-(window as any).customCards = (window as any).customCards || [];
-(window as any).customCards.push({
+declare global {
+  interface Window {
+    customCards?: { type: string; name: string; description: string }[];
+  }
+}
+
+// Make the card available in the dashboard card picker.
+window.customCards = window.customCards || [];
+window.customCards.push({
   type: 'invicta-fontica-card',
   name: 'Invicta Fontica Stove Card',
   description: 'A card to see and manage Invicta Fontica pellet stove',
@@ -568,11 +564,6 @@ export class InvictaFonticaCard extends LitElement {
 
   }
 
-  public static async getConfigElement(): Promise<LovelaceCardEditor> {
-    await import('./editor');
-    return document.createElement('invicta-fontica-card-editor');
-  }
-
   public static getStubConfig(): Record<string, unknown> {
     return {};
   }
@@ -590,10 +581,6 @@ export class InvictaFonticaCard extends LitElement {
       throw new Error(localize('common.invalid_configuration'));
     }
 
-    if (config.test_gui) {
-      getLovelace().setEditMode(true);
-    }
-
     this.config = {
       name: 'Invicta Fontica',
       ...config,
@@ -601,12 +588,9 @@ export class InvictaFonticaCard extends LitElement {
   }
 
   // https://lit.dev/docs/components/lifecycle/#reactive-update-cycle-performing
-  protected shouldUpdate(changedProps: PropertyValues): boolean {
-    if (!this.config) {
-      return false;
-    }
-
-    return hasConfigOrEntityChanged(this, changedProps, false);
+  protected shouldUpdate(): boolean {
+    // The prototype reads no entity yet: only a new configuration re-renders the card.
+    return Boolean(this.config);
   }
 
   // https://lit.dev/docs/components/styles/

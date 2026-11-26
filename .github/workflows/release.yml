@@ -6,25 +6,20 @@ on:
 
 jobs:
   release:
-    name: Prepare release
+    name: Attach the card to the release
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
-      - uses: actions/checkout@v1
-
-      # Build
-      - name: Build the file
-        run: |
-          cd /home/runner/work/boilerplate-card/boilerplate-card
-          npm install
-          npm run build
-
-      # Upload build file to the releas as an asset.
-      - name: Upload zip to release
-        uses: svenstaro/upload-release-action@v1-release
-
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
         with:
-          repo_token: ${{ secrets.GITHUB_TOKEN }}
-          file: /home/runner/work/boilerplate-card/boilerplate-card/dist/boilerplate-card.js
-          asset_name: boilerplate-card.js
-          tag: ${{ github.ref }}
-          overwrite: true
+          node-version: 22
+      - name: Build
+        run: |
+          npx --yes yarn@1 install --frozen-lockfile
+          npx --yes yarn@1 build
+      - name: Upload the card
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "${{ github.event.release.tag_name }}" dist/invicta-fontica-card.js --clobber

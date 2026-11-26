@@ -1,5 +1,5 @@
-import * as en from './languages/en.json';
-import * as fr from './languages/fr.json';
+import en from './languages/en.json';
+import fr from './languages/fr.json';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const languages: any = {
@@ -14,7 +14,7 @@ export function localize(string: string, search = '', replace = ''): string {
 
   try {
     translated = string.split('.').reduce((o, i) => o[i], languages[lang]);
-  } catch (e) {
+  } catch {
     translated = string.split('.').reduce((o, i) => o[i], languages['en']);
   }
 
