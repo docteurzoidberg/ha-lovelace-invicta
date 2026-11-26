@@ -34,6 +34,14 @@ describe('flameTarget', () => {
     expect(heights[4]).toBe(1);
   });
 
+  it('already gives a high flame at power 2, the lowest of the Fontica 8', () => {
+    const [two, three, four, five] = [2, 3, 4, 5].map((power) => flameTarget(view('work', { power })).intensity);
+    expect(two).toBeGreaterThanOrEqual(0.7);
+    expect(two).toBeLessThan(three);
+    expect(three).toBeLessThan(four);
+    expect(four).toBeLessThan(five);
+  });
+
   it('keeps only embers in stand-by, below every other running state', () => {
     const standby = flameTarget(view('standby')).intensity;
     for (const status of ['waiting_flame', 'power_on', 'work', 'brazier_cleaning', 'final_cleaning'] as const) {

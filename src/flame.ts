@@ -45,22 +45,23 @@ export function flameTarget(view: StoveView | undefined): FlameTarget {
     case 'alarm_memory':
       return none;
     case 'waiting_flame':
-      return burning(0.2);
+      return burning(0.14);
     case 'power_on':
-      return burning(0.4);
+      return burning(0.3);
     case 'work': {
-      // Power 1 to 5 (2 to 5 on the Fontica 8): already a good flame at the lowest powers
-      // (the user found 0.5 and 0.625 too small), full flame at 5.
-      const power = Math.min(5, Math.max(1, view.power ?? 3));
-      return burning(0.7 + ((power - 1) / 4) * 0.3);
+      // Power 2 to 5 on the Fontica 8 (a lower power counts as 2). The user found the flame
+      // too low at power 2 twice: it now fills about 3/4 of the glass at power 2 and all of
+      // it at power 5 (74, 85, 94, 98 % of the height, measured on the noise).
+      const power = Math.min(5, Math.max(2, view.power ?? 3));
+      return burning(0.72 + ((power - 2) / 3) * 0.28);
     }
     case 'brazier_cleaning':
-      return burning(0.3);
+      return burning(0.2);
     case 'final_cleaning':
-      return burning(0.15);
+      return burning(0.1);
     case 'standby':
       // Embers only.
-      return burning(0.12);
+      return burning(0.08);
   }
 }
 
@@ -75,13 +76,13 @@ const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 /**
  * Noise parameters for an intensity. The prototype kept xAttenuation at 500 (flame width)
  * and moved flameHeight and heatSpots between 300 and 1000; the range is wider here so that
- * low intensities give embers and full power fills the taller window.
+ * low intensities give embers and full power fills the whole glass (flameHeight 2300).
  */
 export function flameParams(intensity: number, breathing = 0): FlameParams {
   const level = Math.min(1, Math.max(0, intensity)) * (1 - 0.12 * breathing);
   return {
-    flameHeight: Math.max(1, Math.round(lerp(120, 1600, level))),
-    heatSpots: Math.max(1, Math.round(lerp(450, 1000, level))),
+    flameHeight: Math.max(1, Math.round(lerp(120, 2300, level))),
+    heatSpots: Math.max(1, Math.round(lerp(450, 1100, level))),
     xAttenuation: 500,
   };
 }
