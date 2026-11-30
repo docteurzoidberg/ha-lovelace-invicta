@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 2.0.0 - 2026-11-30
 
 First working version of the card; everything before was a prototype drawing the stove with a flame, without any
 entity.
