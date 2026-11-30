@@ -4,7 +4,7 @@
 import { STOVE_COLORS } from './drawing';
 import { DEFAULT_FLAME_RESOLUTION } from './flame';
 import { localize } from './localize/localize';
-import { PLATFORM, ROLES, type Role } from './stove';
+import { PLATFORMS, ROLES, type Role } from './stove';
 import type { InvictaFonticaCardConfig } from './types';
 
 /** Subset of the ha-form schema used by the editor. */
@@ -27,7 +27,7 @@ export const EDITOR_ROLES: Role[] = [
 
 export function editorSchema(language?: string): FormSchema[] {
   return [
-    { name: 'device_id', selector: { device: { filter: { integration: PLATFORM } } } },
+    { name: 'device_id', selector: { device: { filter: PLATFORMS.map((integration) => ({ integration })) } } },
     { name: 'name', selector: { text: {} } },
     {
       type: 'grid',
@@ -52,7 +52,9 @@ export function editorSchema(language?: string): FormSchema[] {
       name: 'entities',
       schema: EDITOR_ROLES.map((role) => ({
         name: role,
-        selector: { entity: { filter: { integration: PLATFORM, domain: ROLES[role].domain } } },
+        selector: {
+          entity: { filter: PLATFORMS.map((integration) => ({ integration, domain: ROLES[role].domain })) },
+        },
       })),
     },
   ];

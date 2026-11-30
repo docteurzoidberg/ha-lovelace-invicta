@@ -1,12 +1,18 @@
 // Find the entities of an Invicta stove and read its state from them.
 //
 // Entities are recognised by their domain and by the key that starts their unique_id
-// ("<key>_<model>", set by the integration and never changed), so renaming an entity or
+// ("<key>_<module id>", set by the integration and never changed), so renaming an entity or
 // changing its entity_id does not break the card.
 
 import type { EntityRegistryEntry, HassEntity, HomeAssistant } from './ha-types';
 
-export const PLATFORM = 'invicta';
+/** Integration domains: invicta_winet since version 2.0, invicta before. */
+export const PLATFORMS = ['invicta_winet', 'invicta'] as const;
+
+/** Whether a registry entry belongs to the integration. */
+export function isStovePlatform(platform: string | undefined): boolean {
+  return (PLATFORMS as readonly (string | undefined)[]).includes(platform);
+}
 
 export type Role =
   | 'thermostat'
@@ -96,7 +102,7 @@ export function roleOf(entry: Pick<EntityRegistryEntry, 'entity_id' | 'unique_id
 export function stoveDevices(hass: Pick<HomeAssistant, 'entities'>): string[] {
   const ids = new Set<string>();
   for (const entry of Object.values(hass.entities ?? {})) {
-    if (entry.platform === PLATFORM && entry.device_id) ids.add(entry.device_id);
+    if (isStovePlatform(entry.platform) && entry.device_id) ids.add(entry.device_id);
   }
   return [...ids].sort();
 }
@@ -104,7 +110,7 @@ export function stoveDevices(hass: Pick<HomeAssistant, 'entities'>): string[] {
 /** Entity ids of the integration on one device. */
 export function deviceEntityIds(hass: Pick<HomeAssistant, 'entities'>, deviceId: string): string[] {
   return Object.values(hass.entities ?? {})
-    .filter((entry) => entry.platform === PLATFORM && entry.device_id === deviceId)
+    .filter((entry) => isStovePlatform(entry.platform) && entry.device_id === deviceId)
     .map((entry) => entry.entity_id)
     .sort();
 }

@@ -15,6 +15,8 @@ entity.
   after confirmation, disabled during the final cleaning.
 - `read_only` option: values only, without commands.
 - Visual editor, card picker entry with a live preview, size for sections dashboards.
+- Clear alarm button of the integration used in an alarm state.
+- Entities of the integration's `invicta_winet` domain (version 2.0), as well as the older `invicta` domain.
 
 ### Changed
 

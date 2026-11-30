@@ -32,11 +32,21 @@ describe('editor schema', () => {
 
   it('only lists Invicta devices and entities of the right domain', () => {
     const schema = editorSchema('en');
-    expect(schema[0]).toEqual({ name: 'device_id', selector: { device: { filter: { integration: 'invicta' } } } });
+    expect(schema[0]).toEqual({
+      name: 'device_id',
+      selector: { device: { filter: [{ integration: 'invicta_winet' }, { integration: 'invicta' }] } },
+    });
     const entities = schema.find((item) => item.name === 'entities') as { schema: FormSchema[] };
     expect(entities.schema[0]).toEqual({
       name: 'thermostat',
-      selector: { entity: { filter: { integration: 'invicta', domain: 'climate' } } },
+      selector: {
+        entity: {
+          filter: [
+            { integration: 'invicta_winet', domain: 'climate' },
+            { integration: 'invicta', domain: 'climate' },
+          ],
+        },
+      },
     });
   });
 

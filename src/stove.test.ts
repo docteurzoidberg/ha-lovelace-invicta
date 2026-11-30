@@ -81,6 +81,19 @@ describe('roles', () => {
     expect(roles.thermostat).toBeUndefined();
   });
 
+  it('recognises the entities of the invicta_winet domain, identified by the module', () => {
+    const climate = entry('climate.poele_salon_thermostat', 'climate', {
+      platform: 'invicta_winet',
+      unique_id: 'climate_WINET-0A1B2C3D',
+    });
+    expect(roleOf(climate)).toBe('thermostat');
+    const sensor = entry('sensor.poele_salon_puissance', 'power_set', {
+      platform: 'invicta_winet',
+      unique_id: 'power_set_WINET-0A1B2C3D',
+    });
+    expect(roleOf(sensor)).toBeUndefined();
+  });
+
   it('applies the overrides of the configuration', () => {
     expect(assignRoles(ENTRIES, { fan: 'fan.other' }).fan).toBe('fan.other');
   });
@@ -91,12 +104,13 @@ describe('devices', () => {
     entities: {
       'climate.a': { entity_id: 'climate.a', device_id: 'stove2', platform: 'invicta' },
       'sensor.b': { entity_id: 'sensor.b', device_id: 'stove1', platform: 'invicta' },
+      'sensor.d': { entity_id: 'sensor.d', device_id: 'stove3', platform: 'invicta_winet' },
       'light.c': { entity_id: 'light.c', device_id: 'lamp', platform: 'hue' },
     },
   };
 
   it('lists the devices of the integration only', () => {
-    expect(stoveDevices(hass)).toEqual(['stove1', 'stove2']);
+    expect(stoveDevices(hass)).toEqual(['stove1', 'stove2', 'stove3']);
   });
 
   it('lists the entities of one stove', () => {
