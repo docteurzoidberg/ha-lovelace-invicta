@@ -7,6 +7,7 @@ const view = (status: StoveStatus, extra: Partial<StoveView> = {}): StoveView =>
   available: true,
   status,
   on: status !== 'off',
+  canClearAlarm: false,
   alarms: [],
   ...extra,
 });

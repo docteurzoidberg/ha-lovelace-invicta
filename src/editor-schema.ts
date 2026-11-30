@@ -14,7 +14,16 @@ export type FormSchema =
   | { type: 'expandable'; name: string; schema: FormSchema[] };
 
 /** Roles listed in the editor, in display order. */
-export const EDITOR_ROLES: Role[] = ['thermostat', 'power_switch', 'power', 'fan', 'status', 'alarms', 'offline'];
+export const EDITOR_ROLES: Role[] = [
+  'thermostat',
+  'power_switch',
+  'clear_alarm',
+  'power',
+  'fan',
+  'status',
+  'alarms',
+  'offline',
+];
 
 export function editorSchema(language?: string): FormSchema[] {
   return [

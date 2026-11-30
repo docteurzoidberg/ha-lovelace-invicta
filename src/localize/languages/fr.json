@@ -17,6 +17,8 @@
     "turn_off": "Éteindre",
     "confirm_on": "Allumer le poêle ?",
     "confirm_off": "Éteindre le poêle ?",
+    "clear_alarm": "Effacer l'alarme",
+    "confirm_clear_alarm": "Effacer l'alarme ? Le poêle fera son nettoyage final, puis s'éteindra.",
     "confirm": "Confirmer",
     "cancel": "Annuler"
   },
@@ -68,6 +70,7 @@
     "entity": {
       "thermostat": "Thermostat",
       "power_switch": "Interrupteur marche/arrêt",
+      "clear_alarm": "Bouton d'effacement de l'alarme",
       "power": "Puissance",
       "fan": "Ventilation",
       "status": "État",

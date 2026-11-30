@@ -34,6 +34,9 @@ It is made for the Invicta Fontica 8 (Winet Control module, firmware 0.42), the 
     gives a single write. The chosen value stays highlighted until the stove reports it.
   - on/off, after a confirmation. The button waits during the final cleaning: the stove is shutting down, and
     another on/off order could light it again.
+  - in an alarm state, the button becomes **Clear alarm** (after a confirmation): the stove runs its final cleaning,
+    then goes off. It cannot be turned on before. This needs the integration's Clear alarm button (integration on
+    the aiowinet library); with an older integration, turning off clears the alarm, as before.
   - a failed command is reported in the card.
 - **Visual editor** with the stove picked from a list, and no entity to enter: the card finds the entities of the
   stove by itself.
@@ -84,7 +87,7 @@ type: custom:invicta-fontica-card
 | `color` | `red` | Colour of the stove: `red`, `black` or `grey`. |
 | `flame_resolution` | `2` | Detail of the flame, from `1` to `4` (grid of 10 × 16 pixels times this factor). More detail uses a little more processor. |
 | `read_only` | `false` | `true` shows the values only, without any command (for example on a wall tablet). |
-| `entities` | found from the device | Replaces an entity found automatically, by role: `thermostat`, `power_switch`, `power`, `fan`, `status`, `alarms`, `offline`. |
+| `entities` | found from the device | Replaces an entity found automatically, by role: `thermostat`, `power_switch`, `clear_alarm`, `power`, `fan`, `status`, `alarms`, `offline`. |
 
 Example with every option:
 

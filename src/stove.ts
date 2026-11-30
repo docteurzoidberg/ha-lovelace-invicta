@@ -8,11 +8,21 @@ import type { EntityRegistryEntry, HassEntity, HomeAssistant } from './ha-types'
 
 export const PLATFORM = 'invicta';
 
-export type Role = 'thermostat' | 'power_switch' | 'power' | 'fan' | 'status' | 'alarms' | 'offline';
+export type Role =
+  | 'thermostat'
+  | 'power_switch'
+  | 'clear_alarm'
+  | 'power'
+  | 'fan'
+  | 'status'
+  | 'alarms'
+  | 'offline';
 
 export const ROLES: Record<Role, { domain: string; key: string }> = {
   thermostat: { domain: 'climate', key: 'climate' },
   power_switch: { domain: 'switch', key: 'on_off' },
+  // Since the integration moved to the aiowinet library: available only in alarm.
+  clear_alarm: { domain: 'button', key: 'clear_alarm' },
   power: { domain: 'number', key: 'power' },
   fan: { domain: 'fan', key: 'fan' },
   status: { domain: 'sensor', key: 'status' },
@@ -28,6 +38,8 @@ export const STATUS_TEXTS: Record<string, StoveStatus> = {
   'Waiting flame': 'waiting_flame',
   'Power on': 'power_on',
   Working: 'work',
+  'Brazier cleaning': 'brazier_cleaning',
+  // Spelling of the integration before its move to the aiowinet library.
   'Brazzier cleaning': 'brazier_cleaning',
   'Final cleaning': 'final_cleaning',
   Standby: 'standby',
@@ -54,8 +66,13 @@ export interface StoveView {
   /** False when the module does not answer or the status cannot be read. */
   available: boolean;
   status: StoveStatus;
-  /** Power switch state; only status 0 is off. */
+  /**
+   * Power switch state. Off in status 0; in alarm, off since the integration moved to the
+   * aiowinet library (on before, when turning off cleared the alarm).
+   */
   on: boolean;
+  /** The integration offers its Clear alarm button now (only in alarm). */
+  canClearAlarm: boolean;
   temperature?: number;
   setpoint?: number;
   power?: number;
@@ -128,6 +145,8 @@ export function readStove(states: Record<string, HassEntity>, entities: StoveEnt
     available,
     status: available ? statusCode : 'unknown',
     on: get('power_switch')?.state === 'on',
+    // A button never pressed is 'unknown' (its state is the time of the last press).
+    canClearAlarm: get('clear_alarm') !== undefined && get('clear_alarm')?.state !== 'unavailable',
     temperature: usable(thermostat) ? numberOf(thermostat.attributes.current_temperature) : undefined,
     setpoint: usable(thermostat) ? numberOf(thermostat.attributes.temperature) : undefined,
     power: usable(get('power')) ? numberOf(get('power')?.state) : undefined,
@@ -141,6 +160,9 @@ export function readStove(states: Record<string, HassEntity>, entities: StoveEnt
         : [],
   };
 }
+
+/** The stove is in alarm: it stopped burning and waits for the user. */
+export const inAlarm = (view: StoveView): boolean => view.status === 'alarm' || view.status === 'alarm_memory';
 
 /** Entity ids the card depends on: a change of any of their states re-renders it. */
 export function watchedIds(entities: StoveEntities): string[] {

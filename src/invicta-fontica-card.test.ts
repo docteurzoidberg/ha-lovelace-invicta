@@ -12,6 +12,7 @@ const IDS = {
   'sensor.stove_status': 'status',
   'sensor.stove_alarms': 'alarms',
   'binary_sensor.stove_offline_error': 'error_offline',
+  'button.stove_clear_alarm': 'clear_alarm',
 };
 
 function fakeHass(status: string, alarms = 'No alarm', language = 'fr'): HomeAssistant {
@@ -31,6 +32,7 @@ function fakeHass(status: string, alarms = 'No alarm', language = 'fr'): HomeAss
       st('sensor.stove_status', status),
       st('sensor.stove_alarms', alarms),
       st('binary_sensor.stove_offline_error', 'off'),
+      st('button.stove_clear_alarm', status.startsWith('Alarm') ? 'unknown' : 'unavailable'),
     ].map((s) => [s.entity_id, s]),
   );
   return {
@@ -271,6 +273,40 @@ describe('commands', () => {
     await click(card, 'Confirm');
     await vi.waitFor(() => expect(text(card)).toContain('The command failed'));
     expect(text(card)).toContain('Turn off');
+  });
+
+  it('clears an alarm with the integration button, after confirmation', async () => {
+    const hass = fakeHass('Alarm', 'No pellets', 'en');
+    hass.states['switch.stove_turn_on'] = { ...hass.states['switch.stove_turn_on'], state: 'off' };
+    const card = await mount(hass);
+    expect(text(card)).not.toContain('Turn on');
+    await click(card, 'Clear alarm');
+    expect(text(card)).toContain('Clear the alarm?');
+    await click(card, 'Confirm');
+    expect(hass.callService).toHaveBeenCalledWith('button', 'press', { entity_id: 'button.stove_clear_alarm' });
+  });
+
+  it('cannot turn on a stove in alarm without a clear button', async () => {
+    const hass = fakeHass('Alarm memory', 'No pellets', 'en');
+    hass.states['button.stove_clear_alarm'] = { ...hass.states['button.stove_clear_alarm'], state: 'unavailable' };
+    hass.states['switch.stove_turn_on'] = { ...hass.states['switch.stove_turn_on'], state: 'off' };
+    const card = await mount(hass);
+    expect(button(card, 'Turn on').disabled).toBe(true);
+  });
+
+  it('still turns off a stove in alarm with an older integration (switch on, no button)', async () => {
+    const hass = fakeHass('Alarm', 'No pellets', 'en');
+    delete hass.states['button.stove_clear_alarm'];
+    const card = await mount(hass);
+    expect(button(card, 'Turn off').disabled).toBe(false);
+  });
+
+  it('reads both spellings of the brazier cleaning status', async () => {
+    for (const status of ['Brazier cleaning', 'Brazzier cleaning']) {
+      document.body.replaceChildren();
+      const card = await mount(fakeHass(status, 'No alarm', 'en'));
+      expect(text(card)).toContain('Brazier cleaning');
+    }
   });
 
   it('has no command in read-only mode', async () => {

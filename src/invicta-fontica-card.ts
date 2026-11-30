@@ -6,6 +6,7 @@ import type { InvictaFonticaCardConfig } from './types';
 import {
   assignRoles,
   deviceEntityIds,
+  inAlarm,
   readStove,
   stoveDevices,
   watchedIds,
@@ -36,6 +37,7 @@ import {
 import {
   CONFIRM_TIMEOUT_MS,
   PendingWrites,
+  clearAlarmCall,
   controlCall,
   controlEntity,
   powerCall,
@@ -83,13 +85,21 @@ const FLAME_EASING_MS = 1500;
 const BREATHING_MS = 9000;
 
 const percent = (value: number, total: number) => `${(value / total) * 100}%`;
+/** What the on/off button does: turn on, turn off, or clear an alarm. */
+type PowerAction = 'on' | 'off' | 'clear';
 /**
- * True when the stove reached the on/off state asked. Turning off goes through the final
- * cleaning, during which the integration still reports the stove as on.
+ * True when the stove reached the state asked. Turning off and clearing an alarm go through
+ * the final cleaning, during which the integration still reports the stove as on.
  */
-const reached = (view: StoveView, on: boolean) => (on ? view.on : !view.on || shuttingDown(view));
+const reached = (view: StoveView, action: PowerAction) =>
+  action === 'on' ? view.on : action === 'off' ? !view.on || shuttingDown(view) : !inAlarm(view);
 /** The stove is shutting down: another 022 toggle could light it again, so the button waits. */
 const shuttingDown = (view: StoveView) => view.status === 'final_cleaning';
+const CONFIRM_KEYS: Record<PowerAction, string> = {
+  on: 'card.confirm_on',
+  off: 'card.confirm_off',
+  clear: 'card.confirm_clear_alarm',
+};
 const unit = (value: number | undefined, suffix: string) => (value === undefined ? '—' : `${value}${suffix}`);
 
 @customElement('invicta-fontica-card')
@@ -117,11 +127,11 @@ export class InvictaFonticaCard extends LitElement {
   /** Translation key of the last failed command, shown until the next command. */
   @state() private _commandError?: string;
 
-  /** On/off confirmation asked: the state to switch to. */
-  @state() private _confirming?: boolean;
+  /** Confirmation asked for this action. */
+  @state() private _confirming?: PowerAction;
 
-  /** On/off sent: the state the switch should reach. */
-  @state() private _switching?: boolean;
+  /** Action sent, until the stove reaches its state. */
+  @state() private _switching?: PowerAction;
 
   @query('canvas') private _canvas?: HTMLCanvasElement;
 
@@ -305,7 +315,7 @@ export class InvictaFonticaCard extends LitElement {
       this._writes.settle(control, valueOf(control, view), step / 2);
     }
     if (this._switching !== undefined && reached(view, this._switching)) this._endSwitching();
-    if (this._confirming !== undefined && !this._canSwitch(view, this._confirming)) this._confirming = undefined;
+    if (this._confirming !== undefined && !this._canAct(view, this._confirming)) this._confirming = undefined;
   }
 
   protected updated(): void {
@@ -425,25 +435,32 @@ export class InvictaFonticaCard extends LitElement {
     this._writes.set(control, next);
   }
 
-  private _askPower(on: boolean): void {
+  private _askPower(action: PowerAction): void {
     this._commandError = undefined;
-    this._confirming = on;
+    this._confirming = action;
   }
 
-  /** The stove can be switched to this state now. */
-  private _canSwitch(view: StoveView, on: boolean): boolean {
-    return view.available && view.on !== on && !shuttingDown(view);
+  /**
+   * The action can be done now. In alarm the stove cannot be turned on: the alarm is cleared
+   * first (with an older integration, turning off cleared it).
+   */
+  private _canAct(view: StoveView, action: PowerAction): boolean {
+    if (!view.available || shuttingDown(view)) return false;
+    if (action === 'clear') return inAlarm(view) && view.canClearAlarm && Boolean(this._entities?.clear_alarm);
+    if (action === 'on') return !view.on && !inAlarm(view);
+    return view.on;
   }
 
   private _confirmPower(): void {
-    const on = this._confirming;
-    const entityId = this._entities?.power_switch;
+    const action = this._confirming;
+    const entityId = action === 'clear' ? this._entities?.clear_alarm : this._entities?.power_switch;
     const view = this._view();
     this._confirming = undefined;
-    if (on === undefined || !entityId || this._readOnly() || !view || !this._canSwitch(view, on)) return;
-    this._switching = on;
+    if (action === undefined || !entityId || this._readOnly() || !view || !this._canAct(view, action)) return;
+    this._switching = action;
     this._switchTimer = setTimeout(() => this._endSwitching(), CONFIRM_TIMEOUT_MS);
-    this._call(powerCall(entityId, on)).catch((error: unknown) => {
+    const call = action === 'clear' ? clearAlarmCall(entityId) : powerCall(entityId, action === 'on');
+    this._call(call).catch((error: unknown) => {
       this._endSwitching();
       this._fail(error);
     });
@@ -539,23 +556,32 @@ export class InvictaFonticaCard extends LitElement {
     `;
   }
 
-  /** On/off button, with a confirmation step: the stove takes minutes to light or to cool down. */
+  /**
+   * On/off button, with a confirmation step: the stove takes minutes to light or to cool down.
+   * In alarm it becomes the Clear alarm button, when the integration has one.
+   */
   private _renderPower(view: StoveView) {
     if (this._readOnly() || !this._entities?.power_switch) return '';
     if (this._confirming !== undefined) {
       return html`
         <div class="power confirm">
-          <span>${this._t(this._confirming ? 'card.confirm_on' : 'card.confirm_off')}</span>
+          <span>${this._t(CONFIRM_KEYS[this._confirming])}</span>
           <button class="cancel" @click=${() => (this._confirming = undefined)}>${this._t('card.cancel')}</button>
           <button class="confirm" @click=${() => this._confirmPower()}>${this._t('card.confirm')}</button>
         </div>
       `;
     }
     const switching = this._switching !== undefined;
+    const action: PowerAction = this._canAct(view, 'clear') ? 'clear' : view.on ? 'off' : 'on';
+    const label = { on: 'card.turn_on', off: 'card.turn_off', clear: 'card.clear_alarm' }[action];
     return html`
       <div class="power">
-        <button class="toggle" ?disabled=${switching || shuttingDown(view)} @click=${() => this._askPower(!view.on)}>
-          ${switching ? '…' : this._t(view.on ? 'card.turn_off' : 'card.turn_on')}
+        <button
+          class="toggle ${action === 'clear' ? 'clear' : ''}"
+          ?disabled=${switching || !this._canAct(view, action)}
+          @click=${() => this._askPower(action)}
+        >
+          ${switching ? '…' : this._t(label)}
         </button>
       </div>
     `;
@@ -667,6 +693,10 @@ export class InvictaFonticaCard extends LitElement {
           color: var(--text-primary-color, #fff);
           background: var(--primary-color);
           border-color: var(--primary-color);
+        }
+        .values .power button.toggle.clear {
+          background: var(--error-color, #db4437);
+          border-color: var(--error-color, #db4437);
         }
         .values .message {
           color: var(--secondary-text-color);

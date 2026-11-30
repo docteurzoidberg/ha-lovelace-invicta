@@ -108,6 +108,11 @@ export function powerCall(entityId: string, on: boolean): ServiceCall {
   return { domain: 'switch', service: on ? 'turn_on' : 'turn_off', data: { entity_id: entityId } };
 }
 
+/** Home Assistant action that clears an alarm with the integration's button. */
+export function clearAlarmCall(entityId: string): ServiceCall {
+  return { domain: 'button', service: 'press', data: { entity_id: entityId } };
+}
+
 /** Entity of a control, if the stove has it. */
 export function controlEntity(control: Control, entities: StoveEntities): string | undefined {
   return entities[CONTROL_ROLE[control]];

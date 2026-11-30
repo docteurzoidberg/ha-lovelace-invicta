@@ -17,6 +17,8 @@
     "turn_off": "Turn off",
     "confirm_on": "Turn the stove on?",
     "confirm_off": "Turn the stove off?",
+    "clear_alarm": "Clear alarm",
+    "confirm_clear_alarm": "Clear the alarm? The stove will run its final cleaning, then go off.",
     "confirm": "Confirm",
     "cancel": "Cancel"
   },
@@ -68,6 +70,7 @@
     "entity": {
       "thermostat": "Thermostat",
       "power_switch": "On/off switch",
+      "clear_alarm": "Clear alarm button",
       "power": "Power",
       "fan": "Room fan",
       "status": "Status",

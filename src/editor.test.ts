@@ -21,6 +21,7 @@ describe('editor schema', () => {
       'entities',
       'thermostat',
       'power_switch',
+      'clear_alarm',
       'power',
       'fan',
       'status',
@@ -51,7 +52,7 @@ describe('editor schema', () => {
   it('labels every field in English and in French', () => {
     for (const language of ['en', 'fr']) {
       for (const item of names(editorSchema(language))) {
-        const path = ['thermostat', 'power_switch', 'power', 'fan', 'status', 'alarms', 'offline'].includes(item)
+        const path = ['thermostat', 'power_switch', 'clear_alarm', 'power', 'fan', 'status', 'alarms', 'offline'].includes(item)
           ? ['entities']
           : [];
         const label = editorLabel({ name: item }, language, { path });
