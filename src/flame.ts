@@ -38,14 +38,14 @@ export function flameTarget(view: StoveView | undefined): FlameTarget {
   const none: FlameTarget = { intensity: 0, animate: false };
   if (!view || !view.available) return none;
   switch (view.status) {
-    // In alarm the stove stops burning and heating.
+    // In alarm the stove stops burning and heating. While waiting for the flame, the
+    // pellets are not lit yet: the glass stays dark (user's request, 2026-11-30).
     case 'off':
     case 'unknown':
     case 'alarm':
     case 'alarm_memory':
-      return none;
     case 'waiting_flame':
-      return burning(0.14);
+      return none;
     case 'power_on':
       return burning(0.3);
     case 'work': {

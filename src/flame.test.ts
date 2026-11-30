@@ -44,10 +44,14 @@ describe('flameTarget', () => {
 
   it('keeps only embers in stand-by, below every other running state', () => {
     const standby = flameTarget(view('standby')).intensity;
-    for (const status of ['waiting_flame', 'power_on', 'work', 'brazier_cleaning', 'final_cleaning'] as const) {
+    for (const status of ['power_on', 'work', 'brazier_cleaning', 'final_cleaning'] as const) {
       expect(flameTarget(view(status)).intensity).toBeGreaterThan(standby);
     }
     expect(standby).toBeGreaterThan(0);
+  });
+
+  it('shows no flame while waiting for the flame, before the pellets are lit', () => {
+    expect(flameTarget(view('waiting_flame'))).toMatchObject({ intensity: 0, animate: false });
   });
 
   it('goes out in the alarm states, where the stove stops burning', () => {

@@ -16,7 +16,8 @@ It is made for the Invicta Fontica 8 (Winet Control module, firmware 0.42), the 
   | State | Flame |
   |---|---|
   | Off | none |
-  | Waiting for flame, ignition | small flame that grows |
+  | Waiting for flame | none: the pellets are not lit yet |
+  | Ignition | small flame that grows |
   | Heating | high flame, higher with the power (already well visible at the lowest powers) |
   | Brazier cleaning | low flame |
   | Final cleaning | dying flame |
