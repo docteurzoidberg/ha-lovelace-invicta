@@ -39,12 +39,15 @@ export function flameTarget(view: StoveView | undefined): FlameTarget {
   if (!view || !view.available) return none;
   switch (view.status) {
     // In alarm the stove stops burning and heating. While waiting for the flame, the
-    // pellets are not lit yet: the glass stays dark (user's request, 2026-11-30).
+    // pellets are not lit yet: the glass stays dark (user's request, 2026-11-30). The final
+    // cleaning only blows the brazier out, often after a failed ignition: no flame either
+    // (user's request, 2026-11-30).
     case 'off':
     case 'unknown':
     case 'alarm':
     case 'alarm_memory':
     case 'waiting_flame':
+    case 'final_cleaning':
       return none;
     case 'power_on':
       return burning(0.3);
@@ -57,8 +60,6 @@ export function flameTarget(view: StoveView | undefined): FlameTarget {
     }
     case 'brazier_cleaning':
       return burning(0.2);
-    case 'final_cleaning':
-      return burning(0.1);
     case 'standby':
       // Embers only.
       return burning(0.08);

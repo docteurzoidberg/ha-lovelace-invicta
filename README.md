@@ -20,7 +20,7 @@ It is made for the Invicta Fontica 8 (Winet Control module, firmware 0.42), the 
   | Ignition | small flame that grows |
   | Heating | high flame, higher with the power (already well visible at the lowest powers) |
   | Brazier cleaning | low flame |
-  | Final cleaning | dying flame |
+  | Final cleaning | none: the fan only blows the brazier out |
   | Stand-by | embers |
   | Alarm, alarm memory | none: the stove no longer burns; the state is shown in red |
   | Unknown or module offline | glass off |
