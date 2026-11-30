@@ -64,10 +64,11 @@ It is made for the Invicta Fontica 8 (Winet Control module, firmware 0.42), the 
    `/local/invicta/invicta-fontica-card.js`, type **JavaScript module**. After an update, change the URL (for example
    `/local/invicta/invicta-fontica-card.js?v=2`) so that browsers load the new file.
 
-### HACS
+### Marketplace
 
-Add `https://github.com/docteurzoidberg/ha-lovelace-invicta` as a custom repository of type **Dashboard**, then
-install "Invicta Fontica Card". HACS adds the resource itself.
+In the Marketplace of Home Assistant 2026.11 or later (it replaces HACS, reached from **Settings**), add
+`https://github.com/docteurzoidberg/ha-lovelace-invicta` as a custom repository of type **Dashboard** with the link
+button at the top, then install "Invicta Fontica Card". The Marketplace adds the resource itself.
 
 ## Use
 
