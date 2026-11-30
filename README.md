@@ -1,119 +1,136 @@
-# Boilerplate Card by [@iantrich](https://www.github.com/iantrich)
+# Invicta pellet stove card
 
-A community driven boilerplate of best practices for Home Assistant Lovelace custom cards
+A Lovelace card for Home Assistant that shows an Invicta pellet stove with its fire burning live, its values and its
+commands. It reads the entities of the [Invicta integration](https://github.com/docteurzoidberg/ha-invicta), which
+talks to the Winet Control Wi-Fi module of the stove.
 
-[![GitHub Release][releases-shield]][releases]
-[![License][license-shield]](LICENSE.md)
-[![hacs_badge](https://img.shields.io/badge/HACS-Default-orange.svg?style=for-the-badge)](https://github.com/custom-components/hacs)
+![The card on a heating stove](docs/images/card.png)
 
-![Project Maintenance][maintenance-shield]
-[![GitHub Activity][commits-shield]][commits]
+It is made for the Invicta Fontica 8 (Winet Control module, firmware 0.42), the only stove it has been tried with.
 
-[![Discord][discord-shield]][discord]
-[![Community Forum][forum-shield]][forum]
+## Features
 
-## Support
+- **Drawing of the stove** in red, black or grey, with an animated flame behind the glass that follows the state of
+  the stove:
 
-Hey dude! Help me out for a couple of :beers: or a :coffee:!
+  | State | Flame |
+  |---|---|
+  | Off | none |
+  | Waiting for flame | none: the pellets are not lit yet |
+  | Ignition | small flame that grows |
+  | Heating | high flame, higher with the power (already well visible at the lowest powers) |
+  | Brazier cleaning | low flame |
+  | Final cleaning | none: the fan only blows the brazier out |
+  | Stand-by | embers |
+  | Alarm, alarm memory | none: the stove no longer burns; the state is shown in red |
+  | Unknown or module offline | glass off |
 
-[![coffee](https://www.buymeacoffee.com/assets/img/custom_images/black_img.png)](https://www.buymeacoffee.com/zJtVxUAgH)
+  Changes are smooth. The animation stops when the card is off screen, removed, or when nothing burns.
+- **Values**: state, room temperature, set point, power, room fan, active alarms. "Stove unavailable" when the module
+  does not answer.
+- **Commands**:
+  - set point from 5 to 40 °C by 0.5 °C, power from 2 to 5, room fan from 50 to 100 % by 5 %, with − and + buttons.
+    Like the web interface of the module, the value is written 1.25 s after the last click, so a burst of clicks
+    gives a single write. The chosen value stays highlighted until the stove reports it.
+  - on/off, after a confirmation. The button waits during the final cleaning: the stove is shutting down, and
+    another on/off order could light it again.
+  - in an alarm state, the button becomes **Clear alarm** (after a confirmation): the stove runs its final cleaning,
+    then goes off. It cannot be turned on before. This needs the integration's Clear alarm button (integration on
+    the aiowinet library); with an older integration, turning off clears the alarm, as before.
+  - a failed command is reported in the card.
+- **Visual editor** with the stove picked from a list, and no entity to enter: the card finds the entities of the
+  stove by itself.
+- **Sections dashboards**: a full section by default, half a section at least, height from the content.
+- English and French, following the language of Home Assistant.
 
-## Options
+| Colours | Editor |
+|---|---|
+| ![The three colours](docs/images/colours.png) | ![The visual editor](docs/images/editor.png) |
 
-| Name              | Type    | Requirement  | Description                                 | Default             |
-| ----------------- | ------- | ------------ | ------------------------------------------- | ------------------- |
-| type              | string  | **Required** | `custom:boilerplate-card`                   |
-| name              | string  | **Optional** | Card name                                   | `Boilerplate`       |
-| show_error        | boolean | **Optional** | Show what an error looks like for the card  | `false`             |
-| show_warning      | boolean | **Optional** | Show what a warning looks like for the card | `false`             |
-| entity            | string  | **Optional** | Home Assistant entity ID.                   | `none`              |
-| tap_action        | object  | **Optional** | Action to take on tap                       | `action: more-info` |
-| hold_action       | object  | **Optional** | Action to take on hold                      | `none`              |
-| double_tap_action | object  | **Optional** | Action to take on double tap                | `none`              |
+## Requirements
 
-## Action Options
+- Home Assistant with the [Invicta integration](https://github.com/docteurzoidberg/ha-invicta) set up. The card has
+  been tried with Home Assistant 2026.11.
+- A recent browser or the Home Assistant app.
 
-| Name            | Type   | Requirement  | Description                                                                                                                            | Default     |
-| --------------- | ------ | ------------ | -------------------------------------------------------------------------------------------------------------------------------------- | ----------- |
-| action          | string | **Required** | Action to perform (more-info, toggle, call-service, navigate url, none)                                                                | `more-info` |
-| navigation_path | string | **Optional** | Path to navigate to (e.g. /lovelace/0/) when action defined as navigate                                                                | `none`      |
-| url             | string | **Optional** | URL to open on click when action is url. The URL will open in a new tab                                                                | `none`      |
-| service         | string | **Optional** | Service to call (e.g. media_player.media_play_pause) when action defined as call-service                                               | `none`      |
-| service_data    | object | **Optional** | Service data to include (e.g. entity_id: media_player.bedroom) when action defined as call-service                                     | `none`      |
-| haptic          | string | **Optional** | Haptic feedback _success, warning, failure, light, medium, heavy, selection_ | `none`      |
-| repeat          | number | **Optional** | How often to repeat the `hold_action` in milliseconds.                                                                                 | `none`       |
+## Installation
 
-## Starting a new card from boilerplate-card
+### Manual
 
-### Step 1
+1. Download `invicta-fontica-card.js` from the [latest release](https://github.com/docteurzoidberg/ha-lovelace-invicta/releases/latest).
+2. Copy it to `/config/www/invicta/invicta-fontica-card.js` on Home Assistant (for example through the Samba share or
+   the File editor app).
+3. Add the resource: **Settings → Dashboards → ⋮ → Resources → Add resource**, URL
+   `/local/invicta/invicta-fontica-card.js`, type **JavaScript module**. After an update, change the URL (for example
+   `/local/invicta/invicta-fontica-card.js?v=2`) so that browsers load the new file.
 
-Click the "Use this template" button on the main page and clone the new repository to your machine
+### HACS
 
-### Step 2
+Add `https://github.com/docteurzoidberg/ha-lovelace-invicta` as a custom repository of type **Dashboard**, then
+install "Invicta Fontica Card". HACS adds the resource itself.
 
-Install necessary modules (verified to work in node 8.x)
-`yarn install` or `npm install`
+## Use
 
-### Step 3
-
-Do a test lint & build on the project. You can see available scripts in the package.json
-`npm run build`
-
-### Step 4
-
-Search the repository for all instances of "TODO" and handle the changes/suggestions
-
-### Step 5
-
-Customize to suit your needs and contribute it back to the community
-
-## Starting a new card from boilerplate-card with [devcontainer][devcontainer]
-
-Note: this is available only in vscode ensure you have the [Remote Containers](https://marketplace.visualstudio.com/items?itemName=ms-vscode-remote.remote-containers) extension installed.
-
-1. Fork and clone the repository.
-2. Open a [devcontainer][devcontainer] terminal and run `npm start` when it's ready.
-3. The compiled `.js` file will be accessible on
-   `http://127.0.0.1:5000/boilerplate-card.js`.
-4. On a running Home Assistant installation add this to your Lovelace
-   `resources:`
+Edit a dashboard, **Add card**, and pick **Invicta pellet stove** in the community cards. With a single Invicta stove
+in Home Assistant, nothing needs to be set. The same card in YAML:
 
 ```yaml
-- url: 'http://127.0.0.1:5000/boilerplate-card.js'
-  type: module
+type: custom:invicta-fontica-card
 ```
 
-_Change "127.0.0.1" to the IP of your development machine._
+### Options
 
-### Bonus
+| Option | Default | Description |
+|---|---|---|
+| `device_id` | the only Invicta stove | Device of the stove. Needed only with several Invicta stoves. |
+| `name` | name of the device | Title of the card. While the module keeps its default name "NO NAME", the title is the stove model, for example "Invicta Fontica 8". |
+| `color` | `red` | Colour of the stove: `red`, `black` or `grey`. |
+| `flame_resolution` | `2` | Detail of the flame, from `1` to `4` (grid of 10 × 16 pixels times this factor). More detail uses a little more processor. |
+| `read_only` | `false` | `true` shows the values only, without any command (for example on a wall tablet). |
+| `entities` | found from the device | Replaces an entity found automatically, by role: `thermostat`, `power_switch`, `clear_alarm`, `power`, `fan`, `status`, `alarms`, `offline`. |
 
-If you need a fresh test instance you can install a fresh Home Assistant instance inside the devcontainer as well.
+Example with every option:
 
-1. Run the command `container start`.
-2. Home Assistant will install and will eventually be running on port `9123`
-
-## [Troubleshooting](https://github.com/thomasloven/hass-config/wiki/Lovelace-Plugins)
-
-NB This will not work with node 9.x if you see the following errors try installing node 8.10.0
-
-```yarn install
-yarn install v1.3.2
-[1/4] 🔍  Resolving packages...
-warning rollup-plugin-commonjs@10.1.0: This package has been deprecated and is no longer maintained. Please use @rollup/plugin-commonjs.
-[2/4] 🚚  Fetching packages...
-error @typescript-eslint/eslint-plugin@2.6.0: The engine "node" is incompatible with this module. Expected version "^8.10.0 || ^10.13.0 || >=11.10.1".
-error Found incompatible module
-info Visit https://yarnpkg.com/en/docs/cli/install for documentation about this command.
+```yaml
+type: custom:invicta-fontica-card
+device_id: 20e52b7d5b9cd0543d6371c3172e515a
+name: Living room
+color: grey
+flame_resolution: 3
+read_only: false
+entities:
+  fan: fan.living_room_stove_fan
 ```
 
-[commits-shield]: https://img.shields.io/github/commit-activity/y/custom-cards/boilerplate-card.svg?style=for-the-badge
-[commits]: https://github.com/custom-cards/boilerplate-card/commits/master
-[devcontainer]: https://code.visualstudio.com/docs/remote/containers
-[discord]: https://discord.gg/5e9yvq
-[discord-shield]: https://img.shields.io/discord/330944238910963714.svg?style=for-the-badge
-[forum-shield]: https://img.shields.io/badge/community-forum-brightgreen.svg?style=for-the-badge
-[forum]: https://community.home-assistant.io/c/projects/frontend
-[license-shield]: https://img.shields.io/github/license/custom-cards/boilerplate-card.svg?style=for-the-badge
-[maintenance-shield]: https://img.shields.io/maintenance/yes/2021.svg?style=for-the-badge
-[releases-shield]: https://img.shields.io/github/release/custom-cards/boilerplate-card.svg?style=for-the-badge
-[releases]: https://github.com/custom-cards/boilerplate-card/releases
+The entities are recognised by the unique id the integration gives them, so renaming an entity or changing its
+entity id does not break the card.
+
+## Development
+
+The card is written in TypeScript with [Lit](https://lit.dev) and built with Rollup. Node 22 or later; packages are
+managed with Yarn 1, run through `npx` (no global install needed):
+
+```bash
+npx --yes yarn@1 install --frozen-lockfile
+npx --yes yarn@1 build    # lint, type check, unit tests, then dist/invicta-fontica-card.js
+npx --yes yarn@1 start    # rebuild on every change and serve dist/ on port 5000
+```
+
+With `start` running, add `http://<development machine>:5000/invicta-fontica-card.js` as a dashboard resource to try
+the card on a Home Assistant instance: it is rebuilt on every change (refresh the page).
+
+Unit tests use [Vitest](https://vitest.dev) with happy-dom (`npx --yes yarn@1 test`). Commands are best tried against
+the fake Winet module of the integration (`tests/fake_winet.py` in
+[ha-invicta](https://github.com/docteurzoidberg/ha-invicta)) rather than a real stove.
+
+Publishing a GitHub release attaches the built card to it (`.github/workflows/release.yml`).
+
+## Credits
+
+Started in 2022 from the [boilerplate card](https://github.com/custom-cards/boilerplate-card) of the Home Assistant
+custom cards community; the build, the card and the editor have since been rewritten. The flame is drawn with a
+noise algorithm on a small pixel grid.
+
+## License
+
+[MIT](LICENSE)

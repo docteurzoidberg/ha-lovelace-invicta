@@ -1,152 +1,70 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
-import { LitElement, html, TemplateResult, css, CSSResultGroup } from 'lit';
-import { HomeAssistant, fireEvent, LovelaceCardEditor } from 'custom-card-helpers';
+// Visual editor of the card, built on the ha-form element of Home Assistant.
 
-import { ScopedRegistryHost } from '@lit-labs/scoped-registry-mixin';
-import { InvictaFonticaCardConfig } from './types';
-import { customElement, property, state } from 'lit/decorators';
-import { formfieldDefinition } from '../elements/formfield';
-import { selectDefinition } from '../elements/select';
-import { switchDefinition } from '../elements/switch';
-import { textfieldDefinition } from '../elements/textfield';
+import { LitElement, html, nothing } from 'lit';
+import { customElement, property, state } from 'lit/decorators.js';
+
+import type { HomeAssistant } from './ha-types';
+import type { InvictaFonticaCardConfig } from './types';
+import { cleanConfig, editorHelper, editorLabel, editorSchema, formData } from './editor-schema';
+
+declare global {
+  interface Window {
+    loadCardHelpers?: () => Promise<{
+      createCardElement(config: Record<string, unknown>): HTMLElement;
+    }>;
+  }
+}
+
+/**
+ * Make sure ha-form is defined. Home Assistant loads it with the editors of its own cards,
+ * which may not have been opened yet: asking a built-in card for its editor loads it.
+ */
+export async function loadHaForm(): Promise<void> {
+  if (customElements.get('ha-form')) return;
+  try {
+    const helpers = await window.loadCardHelpers?.();
+    const card = helpers?.createCardElement({ type: 'entities', entities: [] });
+    const cardClass = card?.constructor as { getConfigElement?: () => Promise<unknown> } | undefined;
+    await cardClass?.getConfigElement?.();
+  } catch (err) {
+    console.warn('invicta-fontica-card: cannot load the Home Assistant form', err);
+  }
+}
 
 @customElement('invicta-fontica-card-editor')
-export class InvictaFonticaCardEditor extends ScopedRegistryHost(LitElement) implements LovelaceCardEditor {
+export class InvictaFonticaCardEditor extends LitElement {
   @property({ attribute: false }) public hass?: HomeAssistant;
 
   @state() private _config?: InvictaFonticaCardConfig;
 
-  @state() private _helpers?: any;
-
-  private _initialized = false;
-
-  static elementDefinitions = {
-    ...textfieldDefinition,
-    ...selectDefinition,
-    ...switchDefinition,
-    ...formfieldDefinition,
-  };
-
   public setConfig(config: InvictaFonticaCardConfig): void {
     this._config = config;
-
-    this.loadCardHelpers();
   }
 
-  protected shouldUpdate(): boolean {
-    if (!this._initialized) {
-      this._initialize();
-    }
+  private _label = (schema: { name: string }, _data?: unknown, options?: { path?: (string | number)[] }) =>
+    editorLabel(schema, this.hass?.language, options);
 
-    return true;
-  }
+  private _helper = (schema: { name: string }, options?: { path?: (string | number)[] }) =>
+    editorHelper(schema, this.hass?.language, options);
 
-  get _name(): string {
-    return this._config?.name || '';
-  }
-
-  get _entity(): string {
-    return this._config?.entity || '';
-  }
-
-  get _show_warning(): boolean {
-    return this._config?.show_warning || false;
-  }
-
-  get _show_error(): boolean {
-    return this._config?.show_error || false;
-  }
-
-  protected render(): TemplateResult | void {
-    if (!this.hass || !this._helpers) {
-      return html``;
-    }
-
-    // You can restrict on domain type
-    const entities = Object.keys(this.hass.states);
-
+  protected render() {
+    if (!this.hass || !this._config) return nothing;
     return html`
-      <mwc-select
-        naturalMenuWidth
-        fixedMenuPosition
-        label="Entity (Required)"
-        .configValue=${'entity'}
-        .value=${this._entity}
-        @selected=${this._valueChanged}
-        @closed=${(ev) => ev.stopPropagation()}
-      >
-        ${entities.map((entity) => {
-          return html`<mwc-list-item .value=${entity}>${entity}</mwc-list-item>`;
-        })}
-      </mwc-select>
-      <mwc-textfield
-        label="Name (Optional)"
-        .value=${this._name}
-        .configValue=${'name'}
-        @input=${this._valueChanged}
-      ></mwc-textfield>
-      <mwc-formfield .label=${`Toggle warning ${this._show_warning ? 'off' : 'on'}`}>
-        <mwc-switch
-          .checked=${this._show_warning !== false}
-          .configValue=${'show_warning'}
-          @change=${this._valueChanged}
-        ></mwc-switch>
-      </mwc-formfield>
-      <mwc-formfield .label=${`Toggle error ${this._show_error ? 'off' : 'on'}`}>
-        <mwc-switch
-          .checked=${this._show_error !== false}
-          .configValue=${'show_error'}
-          @change=${this._valueChanged}
-        ></mwc-switch>
-      </mwc-formfield>
+      <ha-form
+        .hass=${this.hass}
+        .data=${formData(this._config)}
+        .schema=${editorSchema(this.hass.language)}
+        .computeLabel=${this._label}
+        .computeHelper=${this._helper}
+        @value-changed=${this._changed}
+      ></ha-form>
     `;
   }
 
-  private _initialize(): void {
-    if (this.hass === undefined) return;
-    if (this._config === undefined) return;
-    if (this._helpers === undefined) return;
-    this._initialized = true;
+  private _changed(event: CustomEvent<{ value: Record<string, unknown> }>): void {
+    event.stopPropagation();
+    const config = cleanConfig(event.detail.value);
+    this._config = config;
+    this.dispatchEvent(new CustomEvent('config-changed', { detail: { config }, bubbles: true, composed: true }));
   }
-
-  private async loadCardHelpers(): Promise<void> {
-    this._helpers = await (window as any).loadCardHelpers();
-  }
-
-  private _valueChanged(ev): void {
-    if (!this._config || !this.hass) {
-      return;
-    }
-    const target = ev.target;
-    if (this[`_${target.configValue}`] === target.value) {
-      return;
-    }
-    if (target.configValue) {
-      if (target.value === '') {
-        const tmpConfig = { ...this._config };
-        delete tmpConfig[target.configValue];
-        this._config = tmpConfig;
-      } else {
-        this._config = {
-          ...this._config,
-          [target.configValue]: target.checked !== undefined ? target.checked : target.value,
-        };
-      }
-    }
-    fireEvent(this, 'config-changed', { config: this._config });
-  }
-
-  static styles: CSSResultGroup = css`
-    mwc-select,
-    mwc-textfield {
-      margin-bottom: 16px;
-      display: block;
-    }
-    mwc-formfield {
-      padding-bottom: 8px;
-    }
-    mwc-switch {
-      --mdc-theme-secondary: var(--switch-checked-color);
-    }
-  `;
 }

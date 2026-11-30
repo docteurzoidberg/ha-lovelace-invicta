@@ -1,8 +1,87 @@
 {
   "common": {
     "version": "Version",
-    "invalid_configuration": "Invalid configuration",
-    "show_warning": "Show Warning",
-    "show_error": "Show Error"
+    "invalid_configuration": "Invalid configuration"
+  },
+  "card": {
+    "temperature": "Temperature",
+    "setpoint": "Set point",
+    "power": "Power",
+    "fan": "Fan",
+    "alarms": "Alarms",
+    "no_alarm": "None",
+    "unavailable": "Stove unavailable",
+    "decrease": "Decrease",
+    "increase": "Increase",
+    "turn_on": "Turn on",
+    "turn_off": "Turn off",
+    "confirm_on": "Turn the stove on?",
+    "confirm_off": "Turn the stove off?",
+    "clear_alarm": "Clear alarm",
+    "confirm_clear_alarm": "Clear the alarm? The stove will run its final cleaning, then go off.",
+    "confirm": "Confirm",
+    "cancel": "Cancel"
+  },
+  "status": {
+    "off": "Off",
+    "waiting_flame": "Waiting for flame",
+    "power_on": "Ignition",
+    "work": "Heating",
+    "brazier_cleaning": "Brazier cleaning",
+    "final_cleaning": "Final cleaning",
+    "standby": "Stand-by",
+    "alarm": "Alarm",
+    "alarm_memory": "Alarm memory",
+    "unknown": "Unknown"
+  },
+  "alarm": {
+    "Smoke probe failure": "Smoke probe failure",
+    "Smoke overtemperature": "Smoke overtemperature",
+    "Extractor malfunction": "Extractor malfunction",
+    "Failed ignition": "Failed ignition",
+    "No pellets": "No pellets",
+    "Lack of pressure": "Lack of pressure",
+    "Thermal safety": "Thermal safety",
+    "Open pellet compartment": "Open pellet compartment"
+  },
+  "error": {
+    "loading": "Looking for the stove…",
+    "no_stove": "No Invicta stove found in Home Assistant",
+    "several_stoves": "Several Invicta stoves: choose one in the card settings",
+    "no_status": "The status entity of the stove was not found",
+    "command_failed": "The command failed"
+  },
+  "picker": {
+    "name": "Invicta pellet stove",
+    "description": "Stove drawing with its live flame, values and commands (Invicta integration)."
+  },
+  "editor": {
+    "device_id": "Stove",
+    "name": "Title",
+    "color": "Stove colour",
+    "flame_resolution": "Flame detail",
+    "read_only": "Values only, without commands",
+    "entities": "Entities (advanced)",
+    "colors": {
+      "red": "Red",
+      "black": "Black",
+      "grey": "Grey"
+    },
+    "entity": {
+      "thermostat": "Thermostat",
+      "power_switch": "On/off switch",
+      "clear_alarm": "Clear alarm button",
+      "power": "Power",
+      "fan": "Room fan",
+      "status": "Status",
+      "alarms": "Alarms",
+      "offline": "Module offline"
+    },
+    "help": {
+      "device_id": "Optional when Home Assistant has a single Invicta stove.",
+      "name": "Defaults to the name of the stove.",
+      "flame_resolution": "1 to 4: more detail uses a little more processor.",
+      "entities": "The card finds the entities of the stove by itself: set one only to replace it."
+    }
   }
 }

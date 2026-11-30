@@ -1,8 +1,87 @@
 {
   "common": {
     "version": "Version",
-    "invalid_configuration": "Configuration invalide",
-    "show_warning": "Afficher les warning",
-    "show_error": "Afficher les erreurs"
+    "invalid_configuration": "Configuration invalide"
+  },
+  "card": {
+    "temperature": "Température",
+    "setpoint": "Consigne",
+    "power": "Puissance",
+    "fan": "Ventilation",
+    "alarms": "Alarmes",
+    "no_alarm": "Aucune",
+    "unavailable": "Poêle indisponible",
+    "decrease": "Baisser",
+    "increase": "Augmenter",
+    "turn_on": "Allumer",
+    "turn_off": "Éteindre",
+    "confirm_on": "Allumer le poêle ?",
+    "confirm_off": "Éteindre le poêle ?",
+    "clear_alarm": "Effacer l'alarme",
+    "confirm_clear_alarm": "Effacer l'alarme ? Le poêle fera son nettoyage final, puis s'éteindra.",
+    "confirm": "Confirmer",
+    "cancel": "Annuler"
+  },
+  "status": {
+    "off": "Éteint",
+    "waiting_flame": "Attente de flamme",
+    "power_on": "Allumage",
+    "work": "Chauffe",
+    "brazier_cleaning": "Nettoyage du brasier",
+    "final_cleaning": "Nettoyage final",
+    "standby": "Veille",
+    "alarm": "Alarme",
+    "alarm_memory": "Mémoire d'alarme",
+    "unknown": "Inconnu"
+  },
+  "alarm": {
+    "Smoke probe failure": "Défaut de la sonde de fumées",
+    "Smoke overtemperature": "Surchauffe des fumées",
+    "Extractor malfunction": "Défaut de l'extracteur",
+    "Failed ignition": "Échec d'allumage",
+    "No pellets": "Plus de granulés",
+    "Lack of pressure": "Manque de pression",
+    "Thermal safety": "Sécurité thermique",
+    "Open pellet compartment": "Trappe à granulés ouverte"
+  },
+  "error": {
+    "loading": "Recherche du poêle…",
+    "no_stove": "Aucun poêle Invicta dans Home Assistant",
+    "several_stoves": "Plusieurs poêles Invicta : en choisir un dans les réglages de la carte",
+    "no_status": "L'entité d'état du poêle est introuvable",
+    "command_failed": "La commande a échoué"
+  },
+  "picker": {
+    "name": "Poêle à granulés Invicta",
+    "description": "Dessin du poêle avec sa flamme en direct, valeurs et commandes (intégration Invicta)."
+  },
+  "editor": {
+    "device_id": "Poêle",
+    "name": "Titre",
+    "color": "Couleur du poêle",
+    "flame_resolution": "Détail de la flamme",
+    "read_only": "Valeurs seules, sans commandes",
+    "entities": "Entités (avancé)",
+    "colors": {
+      "red": "Rouge",
+      "black": "Noir",
+      "grey": "Gris"
+    },
+    "entity": {
+      "thermostat": "Thermostat",
+      "power_switch": "Interrupteur marche/arrêt",
+      "clear_alarm": "Bouton d'effacement de l'alarme",
+      "power": "Puissance",
+      "fan": "Ventilation",
+      "status": "État",
+      "alarms": "Alarmes",
+      "offline": "Module hors ligne"
+    },
+    "help": {
+      "device_id": "Facultatif quand Home Assistant n’a qu’un poêle Invicta.",
+      "name": "Par défaut, le nom du poêle.",
+      "flame_resolution": "De 1 à 4 : plus de détail demande un peu plus de processeur.",
+      "entities": "La carte trouve seule les entités du poêle : n’en choisir une que pour la remplacer."
+    }
   }
 }
