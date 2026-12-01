@@ -9,6 +9,16 @@ on:
       - master
 
 jobs:
+  validate:
+    name: Marketplace (HACS) validation
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: HACS
+        uses: hacs/action@main
+        with:
+          category: plugin
+
   build:
     name: Lint, type check and build
     runs-on: ubuntu-latest

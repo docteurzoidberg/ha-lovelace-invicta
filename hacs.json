@@ -1,5 +1,6 @@
 {
-    "name": "Invicta Fontica Card",
-    "render_readme": true,
-    "filename": "invicta-fontica-card.js"
+  "name": "Invicta Fontica Card",
+  "filename": "invicta-fontica-card.js",
+  "render_readme": true,
+  "homeassistant": "2026.11.0"
 }

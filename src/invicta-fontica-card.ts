@@ -474,6 +474,17 @@ export class InvictaFonticaCard extends LitElement {
 
   // ----- rendering -----
 
+  /**
+   * Colour of the card: the heating colour while the stove lights or heats, the error colour in
+   * alarm, neutral when off or in stand-by (the stove waits, the fire is out).
+   */
+  private _tone(view: StoveView | undefined): 'heat' | 'alarm' | 'off' | 'standby' {
+    if (!view?.available) return 'off';
+    if (inAlarm(view)) return 'alarm';
+    if (view.status === 'standby') return 'standby';
+    return view.on ? 'heat' : 'off';
+  }
+
   protected render() {
     if (!this.config) return html``;
     const size = flameSize(this._resolution());
@@ -483,74 +494,99 @@ export class InvictaFonticaCard extends LitElement {
       `width: ${percent(GLASS.width, VIEW_WIDTH)}`,
       `height: ${percent(GLASS.height, VIEW_HEIGHT)}`,
     ].join('; ');
+    const view = this._error ? undefined : this._view();
     return html`
-      <ha-card>
-        <h1 class="card-header">${this._title()}</h1>
-        <div class="card-content content">
+      <ha-card class="tone-${this._tone(view)}">
+        <div class="hero">
+          <div class="glow"></div>
+          <div class="summary">
+            <h1 class="name">${this._title()}</h1>
+            ${this._renderSummary(view)}
+          </div>
           <div class="drawing" style=${stoveColorStyles(this._color())}>
             ${stoveDrawing()}
             <canvas width=${size.width} height=${size.height} style=${flameBox}></canvas>
           </div>
-          <div class="values">${this._renderValues()}</div>
         </div>
+        ${view?.available ? this._renderControls(view) : ''}
       </ha-card>
     `;
   }
 
-  private _renderValues() {
+  /** Status, active alarms and room temperature, beside the drawing. */
+  private _renderSummary(view: StoveView | undefined) {
     if (this._error) return html`<div class="message">${this._t(this._error)}</div>`;
-    const view = this._view();
     if (!view) return html`<div class="message">${this._t('error.loading')}</div>`;
     if (!view.available) return html`<div class="message warning">${this._t('card.unavailable')}</div>`;
-    const alarms = view.alarms.length
-      ? view.alarms.map((text) => this._alarmText(text)).join(', ')
-      : this._t('card.no_alarm');
+    const tone = this._tone(view);
+    const icon = { heat: 'mdi:fire', alarm: 'mdi:alert', off: 'mdi:power-standby', standby: 'mdi:sleep' }[tone];
     return html`
-      <div class="status ${view.alarms.length ? 'warning' : ''}">${this._t(`status.${view.status}`)}</div>
-      <dl>
-        <dt>${this._t('card.temperature')}</dt>
-        <dd>${unit(view.temperature, ` ${this._temperatureUnit()}`)}</dd>
-        <dt>${this._t('card.setpoint')}</dt>
-        <dd>${this._renderControl('setpoint', view, ` ${this._temperatureUnit()}`)}</dd>
-        <dt>${this._t('card.power')}</dt>
-        <dd>${this._renderControl('power', view, '')}</dd>
-        <dt>${this._t('card.fan')}</dt>
-        <dd>${this._renderControl('fan', view, ' %')}</dd>
-        <dt>${this._t('card.alarms')}</dt>
-        <dd class=${view.alarms.length ? 'warning' : ''}>${alarms}</dd>
+      <div class="chip"><ha-icon icon=${icon}></ha-icon>${this._t(`status.${view.status}`)}</div>
+      ${
+        view.alarms.length
+          ? html`<div class="alarms warning">${view.alarms.map((text) => this._alarmText(text)).join(', ')}</div>`
+          : ''
+      }
+      <div class="room">
+        <span class="label">${this._t('card.temperature')}</span>
+        <span class="reading"
+          ><span class="big">${view.temperature ?? '—'}</span>
+          <span class="unit">${this._temperatureUnit()}</span></span
+        >
+      </div>
+    `;
+  }
+
+  /** Set point, power and fan tiles, then the on/off button and the last command error. */
+  private _renderControls(view: StoveView) {
+    const tiles: [Control, string, string][] = [
+      ['setpoint', 'mdi:thermostat', ` ${this._temperatureUnit()}`],
+      ['power', 'mdi:fire', ''],
+      ['fan', 'mdi:fan', ' %'],
+    ];
+    return html`
+      <dl class="tiles">
+        ${tiles.map(
+          ([control, icon, suffix]) => html`
+            <div class="tile">
+              <dt><ha-icon icon=${icon}></ha-icon>${this._t(`card.${control}`)}</dt>
+              <dd>${this._renderControl(control, view, suffix)}</dd>
+            </div>
+          `,
+        )}
       </dl>
       ${this._renderPower(view)}
-      ${this._commandError ? html`<div class="message warning">${this._t(this._commandError)}</div>` : ''}
+      ${this._commandError ? html`<div class="message warning error">${this._t(this._commandError)}</div>` : ''}
     `;
   }
 
   /** A value with - and + buttons, or the value alone in read-only mode or without its entity. */
   private _renderControl(control: Control, view: StoveView, suffix: string) {
     const value = this._shown(control, view);
-    const text = unit(value, suffix);
+    const pending = this._writes.get(control) !== undefined;
+    const shown = html`<span class="value ${pending ? 'pending' : ''}">${unit(value, suffix)}</span>`;
     const entityId = this._entities && controlEntity(control, this._entities);
-    if (this._readOnly() || !entityId) return text;
+    if (this._readOnly() || !entityId) return shown;
     const range = rangeOf(control, this.hass.states[entityId]);
     const name = this._t(`card.${control}`);
-    const pending = this._writes.get(control) !== undefined;
     return html`
-      <span class="control">
+      ${shown}
+      <span class="steps">
         <button
           class="step"
           aria-label=${`${this._t('card.decrease')}: ${name}`}
           ?disabled=${value === undefined || value <= range.min}
           @click=${() => this._step(control, -1)}
         >
-          −
+          <ha-icon icon="mdi:minus"></ha-icon>
         </button>
-        <span class="value ${pending ? 'pending' : ''}">${text}</span>
         <button
           class="step"
           aria-label=${`${this._t('card.increase')}: ${name}`}
           ?disabled=${value === undefined || value >= range.max}
           @click=${() => this._step(control, 1)}
         >
-          +
+          <ha-icon icon="mdi:plus"></ha-icon>
         </button>
       </span>
     `;
@@ -577,10 +613,11 @@ export class InvictaFonticaCard extends LitElement {
     return html`
       <div class="power">
         <button
-          class="toggle ${action === 'clear' ? 'clear' : ''}"
+          class="toggle ${action}"
           ?disabled=${switching || !this._canAct(view, action)}
           @click=${() => this._askPower(action)}
         >
+          <ha-icon icon=${action === 'clear' ? 'mdi:alert-remove' : 'mdi:power'}></ha-icon>
           ${switching ? '…' : this._t(label)}
         </button>
       </div>
@@ -591,16 +628,121 @@ export class InvictaFonticaCard extends LitElement {
     return [
       drawingStyles,
       css`
-        .content {
+        ha-card {
+          overflow: hidden;
+          container-type: inline-size;
+          /* Colour of the status: chip, glow and highlights. Only Home Assistant theme variables. */
+          --invicta-tone: var(--secondary-text-color);
+          --invicta-glow: transparent;
+          /* Text on the heating colour: dark, readable on the orange of every theme. */
+          --invicta-on-heat: var(--invicta-on-heat-color, #141414);
+        }
+        ha-card.tone-heat {
+          --invicta-tone: var(--state-climate-heat-color, #ff8100);
+          --invicta-glow: var(--state-climate-heat-color, #ff8100);
+        }
+        ha-card.tone-alarm {
+          --invicta-tone: var(--error-color, #db4437);
+          --invicta-glow: var(--error-color, #db4437);
+        }
+        ha-icon {
+          --mdc-icon-size: 18px;
+          flex: none;
+        }
+
+        /* ----- hero: name, status, room temperature and the stove on its glow ----- */
+        .hero {
+          position: relative;
           display: flex;
-          flex-wrap: wrap;
           gap: 16px;
+          padding: 16px 16px 8px;
+        }
+        .glow {
+          position: absolute;
+          inset: 0;
+          pointer-events: none;
+          background: radial-gradient(
+            circle at calc(100% - 81px) 50%,
+            color-mix(in srgb, var(--invicta-glow) 40%, transparent) 0%,
+            color-mix(in srgb, var(--invicta-glow) 12%, transparent) 75px,
+            transparent 135px
+          );
+          animation: breathe 2.4s ease-in-out infinite alternate;
+        }
+        @keyframes breathe {
+          from {
+            opacity: 0.7;
+          }
+          to {
+            opacity: 1;
+          }
+        }
+        @media (prefers-reduced-motion: reduce) {
+          .glow {
+            animation: none;
+          }
+        }
+        .summary {
+          position: relative;
+          flex: 1 1 auto;
+          min-width: 0;
+          display: flex;
+          flex-direction: column;
           align-items: flex-start;
+          gap: 8px;
+        }
+        .name {
+          margin: 0;
+          font-size: 20px;
+          font-weight: 500;
+          line-height: 24px;
+          color: var(--primary-text-color);
+          overflow-wrap: anywhere;
+        }
+        .chip {
+          display: inline-flex;
+          align-items: center;
+          gap: 6px;
+          min-height: 28px;
+          padding: 0 12px 0 10px;
+          border-radius: 14px;
+          font-weight: 500;
+          /* Mixed with the text colour: readable on light and dark themes. */
+          color: color-mix(in srgb, var(--invicta-tone) 70%, var(--primary-text-color));
+          background: color-mix(in srgb, var(--invicta-tone) 18%, transparent);
+        }
+        .chip ha-icon {
+          --mdc-icon-size: 16px;
+        }
+        .room {
+          margin-top: auto;
+          display: flex;
+          flex-direction: column;
+          gap: 4px;
+        }
+        .room .label {
+          color: var(--secondary-text-color);
+        }
+        .room .reading {
+          display: flex;
+          align-items: flex-start;
+          line-height: 1;
+          white-space: nowrap;
+        }
+        .room .big {
+          font-size: 56px;
+          font-weight: 300;
+          letter-spacing: -1px;
+        }
+        .room .unit {
+          margin: 6px 0 0 2px;
+          font-size: 20px;
+          color: var(--secondary-text-color);
         }
         .drawing {
           position: relative;
-          flex: 0 1 140px;
-          max-width: 100%;
+          flex: 0 0 130px;
+          align-self: center;
           aspect-ratio: ${VIEW_WIDTH} / ${VIEW_HEIGHT};
         }
         .drawing svg {
@@ -613,122 +755,179 @@ export class InvictaFonticaCard extends LitElement {
           border-radius: 3px;
           image-rendering: auto;
         }
-        .values {
-          /* Beside the drawing when there is room, below it in a narrow card. */
-          flex: 1 1 150px;
-          min-width: 0;
-          container-type: inline-size;
-        }
-        .values .status {
-          font-size: 1.2em;
-          font-weight: 500;
-          margin-bottom: 8px;
-        }
-        .values dl {
+
+        /* ----- set point, power and fan tiles ----- */
+        .tiles {
           display: grid;
-          grid-template-columns: minmax(0, 1fr) auto;
-          gap: 4px 12px;
+          grid-template-columns: repeat(3, minmax(0, 1fr));
+          gap: 8px;
           margin: 0;
+          padding: 8px 16px 0;
         }
-        .values dt {
+        .tile {
+          display: flex;
+          flex-direction: column;
+          gap: 6px;
+          min-width: 0;
+          padding: 12px;
+          border-radius: 12px;
+          background: color-mix(in srgb, var(--primary-text-color) 5%, transparent);
+        }
+        .tile dt {
+          display: flex;
+          align-items: center;
+          gap: 6px;
+          font-size: 13px;
           color: var(--secondary-text-color);
           overflow: hidden;
+          white-space: nowrap;
           text-overflow: ellipsis;
-          white-space: nowrap;
         }
-        .values dd {
+        .tile dt ha-icon {
+          --mdc-icon-size: 16px;
+        }
+        .tile dd {
+          display: flex;
+          flex-direction: column;
+          gap: 8px;
           margin: 0;
-          text-align: right;
+        }
+        .value {
+          font-size: 22px;
+          font-weight: 500;
+          line-height: 28px;
           white-space: nowrap;
         }
-        .values .control {
-          display: inline-flex;
-          align-items: center;
-          gap: 4px;
-        }
-        .values .control .value {
-          min-width: 4.2em;
-          text-align: center;
-        }
-        .values .control .pending {
+        .value.pending {
           color: var(--primary-color);
-          font-weight: 500;
         }
-        .values button {
+        .steps {
+          display: flex;
+          gap: 8px;
+        }
+        button {
           font: inherit;
-          color: var(--primary-text-color);
-          background: var(--secondary-background-color, #e5e5e5);
-          border: 1px solid var(--divider-color, rgba(0, 0, 0, 0.12));
-          border-radius: 8px;
           cursor: pointer;
         }
-        .values button:disabled {
+        button:focus-visible {
+          outline: 2px solid var(--primary-color);
+          outline-offset: 2px;
+        }
+        button:disabled {
           cursor: default;
           opacity: 0.4;
         }
-        .values button.step {
-          width: 32px;
-          height: 32px;
+        button.step {
+          flex: 1 1 0;
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          min-width: 36px;
+          height: 36px;
           padding: 0;
-          font-size: 1.2em;
-          line-height: 1;
+          border-radius: 18px;
+          color: var(--primary-text-color);
+          background: var(--ha-card-background, var(--card-background-color, transparent));
+          border: 1px solid var(--divider-color, rgba(0, 0, 0, 0.12));
         }
-        .values .power {
+
+        /* ----- on/off button and messages ----- */
+        .power {
           display: flex;
           flex-wrap: wrap;
           align-items: center;
-          justify-content: flex-end;
           gap: 8px;
-          margin-top: 12px;
+          padding: 16px;
         }
-        .values .power button {
-          min-height: 36px;
-          padding: 0 16px;
+        .power button {
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          gap: 8px;
+          min-height: 48px;
+          padding: 0 20px;
+          border-radius: 24px;
+          font-size: 15px;
+          font-weight: 500;
+          border: 1px solid transparent;
         }
-        .values .power.confirm span {
-          flex: 1 1 auto;
+        .power button.toggle {
+          flex: 1 1 100%;
         }
-        .values .power button.confirm,
-        .values .power button.toggle {
+        .power button.toggle.on {
+          color: var(--invicta-on-heat);
+          background: var(--state-climate-heat-color, #ff8100);
+        }
+        .power button.toggle.off,
+        .power button.cancel {
+          color: var(--primary-text-color);
+          background: transparent;
+          border-color: var(--divider-color, rgba(0, 0, 0, 0.12));
+        }
+        .power button.toggle.clear {
+          color: var(--text-primary-color, #fff);
+          background: var(--error-color, #db4437);
+        }
+        .power.confirm span {
+          flex: 1 1 100%;
+        }
+        .power.confirm button {
+          flex: 1 1 0;
+        }
+        .power button.confirm {
           color: var(--text-primary-color, #fff);
           background: var(--primary-color);
-          border-color: var(--primary-color);
         }
-        .values .power button.toggle.clear {
-          background: var(--error-color, #db4437);
-          border-color: var(--error-color, #db4437);
-        }
-        .values .message {
+        .message {
           color: var(--secondary-text-color);
         }
-        .values .warning {
+        .message.error {
+          padding: 0 16px 16px;
+        }
+        .warning {
           color: var(--error-color, #db4437);
         }
-        /* Too narrow for a label and its buttons on one line: label above, value below.
-           Kept last so that it overrides the rules above. */
-        @container (max-width: 250px) {
-          .values dl {
+
+        /* ----- narrow cards: one tile per line, smaller stove ----- */
+        @container (max-width: 400px) {
+          .drawing {
+            flex-basis: 100px;
+          }
+          .glow {
+            background: radial-gradient(
+              circle at calc(100% - 66px) 50%,
+              color-mix(in srgb, var(--invicta-glow) 40%, transparent) 0%,
+              color-mix(in srgb, var(--invicta-glow) 12%, transparent) 55px,
+              transparent 105px
+            );
+          }
+          .room .big {
+            font-size: 44px;
+          }
+          .tiles {
             grid-template-columns: minmax(0, 1fr);
-            gap: 0;
           }
-          .values dd {
-            text-align: left;
-            margin-bottom: 6px;
+          .tile {
+            flex-flow: row wrap;
+            align-items: center;
+            gap: 4px 8px;
+            padding: 8px 8px 8px 12px;
           }
-          .values .control {
-            display: flex;
-            gap: 2px;
+          .tile dt {
+            flex: 1 1 100%;
           }
-          .values button.step {
-            width: 28px;
-            height: 28px;
+          .tile dd {
+            flex: 1 1 100%;
+            flex-direction: row;
+            align-items: center;
+            justify-content: space-between;
           }
-          .values .control .value {
-            flex: 1 1 auto;
-            min-width: 0;
+          .value {
+            font-size: 18px;
           }
-          .values .power {
-            justify-content: flex-start;
+          button.step {
+            flex: none;
+            width: 40px;
           }
         }
       `,

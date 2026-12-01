@@ -1,5 +1,18 @@
 # Changelog
 
+## 2.1.0 - unreleased
+
+### Changed
+
+- New look, in the style of Home Assistant cards: the stove on a glow that follows its state (orange while it lights
+  or heats, red in alarm), a status chip, the room temperature in large digits, set point, power and fan in three
+  tiles with round − and + buttons, and a large on/off button.
+- Only Home Assistant theme variables and icons: the card follows light, dark and custom themes. Text on the orange
+  button can be changed with the `invicta-on-heat-color` theme variable.
+- Narrow cards show one tile per line.
+- No "Alarms: none" line any more: active alarms are shown under the status, in red.
+- README in English and French, with a picture of every state; Marketplace (HACS) validation in the build.
+
 ## 2.0.0 - 2026-11-30
 
 First working version of the card; everything before was a prototype drawing the stove with a flame, without any

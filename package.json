@@ -1,7 +1,7 @@
 {
   "name": "invicta-fontica-card",
   "private": true,
-  "version": "2.0.0",
+  "version": "2.1.0",
   "description": "Lovelace card for Invicta pellet stoves (Winet Control module)",
   "keywords": [
     "home-assistant",

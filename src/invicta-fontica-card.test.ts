@@ -106,7 +106,7 @@ describe('rendering', () => {
     expect(shown).toContain('19 °C');
     expect(shown).toContain('20.5 °C');
     expect(shown).toContain('75 %');
-    expect(shown).toContain('Aucune');
+    expect(card.shadowRoot!.querySelector('.alarms')).toBeNull();
   });
 
   it('translates the active alarms', async () => {
@@ -118,7 +118,7 @@ describe('rendering', () => {
     const hass = fakeHass('Standby', 'No alarm', 'en');
     hass.devices = { stove1: { id: 'stove1', name: 'NO NAME', manufacturer: 'Invicta', model: 'Fontica 8' } };
     const card = await mount(hass);
-    expect(card.shadowRoot!.querySelector('.card-header')!.textContent).toBe('Invicta Fontica 8');
+    expect(card.shadowRoot!.querySelector('.name')!.textContent).toBe('Invicta Fontica 8');
   });
 
   it('uses the configured name', async () => {
