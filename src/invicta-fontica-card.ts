@@ -50,6 +50,7 @@ import {
 import { CARD_VERSION } from './const';
 import { loadHaForm } from './editor';
 import { localize } from './localize/localize';
+import { formatNumber } from './format';
 
 console.info(
   `%c INVICTA-FONTICA-CARD \n%c  ${localize('common.version')} ${CARD_VERSION}    `,
@@ -100,7 +101,6 @@ const CONFIRM_KEYS: Record<PowerAction, string> = {
   off: 'card.confirm_off',
   clear: 'card.confirm_clear_alarm',
 };
-const unit = (value: number | undefined, suffix: string) => (value === undefined ? '—' : `${value}${suffix}`);
 
 @customElement('invicta-fontica-card')
 export class InvictaFonticaCard extends LitElement {
@@ -409,6 +409,11 @@ export class InvictaFonticaCard extends LitElement {
     return translated === key ? text : translated;
   }
 
+  /** A value in the user's number format, followed by its unit, or a dash when unknown. */
+  private _number(value: number | undefined, suffix: string): string {
+    return value === undefined ? '—' : `${formatNumber(value, this.hass)}${suffix}`;
+  }
+
   /** Temperature unit of Home Assistant, in which the climate entity gives its values. */
   private _temperatureUnit(): string {
     return this.hass.config?.unit_system?.temperature ?? '°C';
@@ -530,7 +535,7 @@ export class InvictaFonticaCard extends LitElement {
       <div class="room">
         <span class="label">${this._t('card.temperature')}</span>
         <span class="reading"
-          ><span class="big">${view.temperature ?? '—'}</span>
+          ><span class="big">${this._number(view.temperature, '')}</span>
           <span class="unit">${this._temperatureUnit()}</span></span
         >
       </div>
@@ -564,7 +569,7 @@ export class InvictaFonticaCard extends LitElement {
   private _renderControl(control: Control, view: StoveView, suffix: string) {
     const value = this._shown(control, view);
     const pending = this._writes.get(control) !== undefined;
-    const shown = html`<span class="value ${pending ? 'pending' : ''}">${unit(value, suffix)}</span>`;
+    const shown = html`<span class="value ${pending ? 'pending' : ''}">${this._number(value, suffix)}</span>`;
     const entityId = this._entities && controlEntity(control, this._entities);
     if (this._readOnly() || !entityId) return shown;
     const range = rangeOf(control, this.hass.states[entityId]);

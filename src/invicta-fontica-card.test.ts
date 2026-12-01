@@ -104,7 +104,7 @@ describe('rendering', () => {
     expect(shown).toContain('Poêle du salon');
     expect(shown).toContain('Chauffe');
     expect(shown).toContain('19 °C');
-    expect(shown).toContain('20.5 °C');
+    expect(shown).toContain('20,5 °C');
     expect(shown).toContain('75 %');
     expect(card.shadowRoot!.querySelector('.alarms')).toBeNull();
   });
@@ -312,7 +312,7 @@ describe('commands', () => {
   it('has no command in read-only mode', async () => {
     const card = await mount(fakeHass('Working'), { read_only: true });
     expect(buttons(card)).toHaveLength(0);
-    expect(text(card)).toContain('20.5 °C');
+    expect(text(card)).toContain('20,5 °C');
   });
 
   it('rejects a read_only that is not a boolean', () => {

@@ -1,6 +1,6 @@
 # Changelog
 
-## 2.1.0 - unreleased
+## 2.1.0 - 2026-12-01
 
 ### Changed
 
@@ -10,6 +10,7 @@
 - Only Home Assistant theme variables and icons: the card follows light, dark and custom themes. Text on the orange
   button can be changed with the `invicta-on-heat-color` theme variable.
 - Narrow cards show one tile per line.
+- Numbers follow the number format of the user profile (20,5 °C in French).
 - No "Alarms: none" line any more: active alarms are shown under the status, in red.
 - README in English and French, with a picture of every state; Marketplace (HACS) validation in the build.
 
