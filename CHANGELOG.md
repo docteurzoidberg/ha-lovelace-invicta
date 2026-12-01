@@ -11,6 +11,8 @@
   button can be changed with the `invicta-on-heat-color` theme variable.
 - Narrow cards show one tile per line.
 - Numbers follow the number format of the user profile (20,5 °C in French).
+- Reads the status and alarms sensors of the integration 2.1 (translated keys, `active_alarms` attribute), as well as
+  the English texts of the earlier versions.
 - No "Alarms: none" line any more: active alarms are shown under the status, in red.
 - README in English and French, with a picture of every state; Marketplace (HACS) validation in the build.
 

@@ -14,15 +14,7 @@ export function isStovePlatform(platform: string | undefined): boolean {
   return (PLATFORMS as readonly (string | undefined)[]).includes(platform);
 }
 
-export type Role =
-  | 'thermostat'
-  | 'power_switch'
-  | 'clear_alarm'
-  | 'power'
-  | 'fan'
-  | 'status'
-  | 'alarms'
-  | 'offline';
+export type Role = 'thermostat' | 'power_switch' | 'clear_alarm' | 'power' | 'fan' | 'status' | 'alarms' | 'offline';
 
 export const ROLES: Record<Role, { domain: string; key: string }> = {
   thermostat: { domain: 'climate', key: 'climate' },
@@ -38,8 +30,20 @@ export const ROLES: Record<Role, { domain: string; key: string }> = {
 
 export type StoveEntities = Partial<Record<Role, string>>;
 
-/** Status sensor texts of the integration (InvictaDeviceStatus.get_message), by status code. */
+/**
+ * States of the status sensor, by status code: the enum keys of the integration (2.1 and later,
+ * translated by Home Assistant), then the English texts of the earlier versions.
+ */
 export const STATUS_TEXTS: Record<string, StoveStatus> = {
+  off: 'off',
+  wait_for_flame: 'waiting_flame',
+  power_on: 'power_on',
+  work: 'work',
+  brazier_cleaning: 'brazier_cleaning',
+  final_cleaning: 'final_cleaning',
+  standby: 'standby',
+  alarm: 'alarm',
+  alarm_memory: 'alarm_memory',
   Off: 'off',
   'Waiting flame': 'waiting_flame',
   'Power on': 'power_on',
@@ -65,8 +69,34 @@ export type StoveStatus =
   | 'alarm_memory'
   | 'unknown';
 
-/** Text of the alarms sensor when no alarm is active. */
-export const NO_ALARM_TEXT = 'No alarm';
+/** State of the alarms sensor when no alarm is active: integration 2.1 and later, then earlier. */
+export const NO_ALARM_STATES = ['none', 'No alarm'];
+
+/**
+ * Alarm keys of the integration (2.1 and later, attribute active_alarms of the alarms sensor),
+ * with the English texts of the earlier versions, which the card translates.
+ */
+export const ALARM_KEY_TEXTS: Record<string, string> = {
+  smoke_probe_failure: 'Smoke probe failure',
+  smoke_overtemperature: 'Smoke overtemperature',
+  extractor_malfunction: 'Extractor malfunction',
+  failed_ignition: 'Failed ignition',
+  no_pellets: 'No pellets',
+  lack_of_pressure: 'Lack of pressure',
+  thermal_safety: 'Thermal safety',
+  open_pellet_compartment: 'Open pellet compartment',
+};
+
+/** Active alarms as English texts: from the alarm keys of the integration, or its earlier text. */
+function alarmTexts(alarms: HassEntity): string[] {
+  const keys = alarms.attributes.active_alarms;
+  if (Array.isArray(keys)) return keys.map((key) => ALARM_KEY_TEXTS[String(key)] ?? String(key));
+  if (NO_ALARM_STATES.includes(alarms.state)) return [];
+  return alarms.state
+    .split(',')
+    .map((text) => text.trim())
+    .filter(Boolean);
+}
 
 export interface StoveView {
   /** False when the module does not answer or the status cannot be read. */
@@ -157,13 +187,7 @@ export function readStove(states: Record<string, HassEntity>, entities: StoveEnt
     setpoint: usable(thermostat) ? numberOf(thermostat.attributes.temperature) : undefined,
     power: usable(get('power')) ? numberOf(get('power')?.state) : undefined,
     fanPercent: usable(get('fan')) ? numberOf(get('fan')?.attributes.percentage) : undefined,
-    alarms:
-      usable(alarms) && alarms.state !== NO_ALARM_TEXT
-        ? alarms.state
-            .split(',')
-            .map((text) => text.trim())
-            .filter(Boolean)
-        : [],
+    alarms: usable(alarms) ? alarmTexts(alarms) : [],
   };
 }
 

@@ -134,6 +134,20 @@ describe('readStove', () => {
   });
 
   it.each([
+    ['off', 'off'],
+    ['wait_for_flame', 'waiting_flame'],
+    ['power_on', 'power_on'],
+    ['work', 'work'],
+    ['brazier_cleaning', 'brazier_cleaning'],
+    ['final_cleaning', 'final_cleaning'],
+    ['standby', 'standby'],
+    ['alarm', 'alarm'],
+    ['alarm_memory', 'alarm_memory'],
+  ])('decodes the status key %s of the integration 2.1', (key, status) => {
+    expect(readStove(states({ [EXPECTED.status!]: { state: key } }), EXPECTED).status).toBe(status);
+  });
+
+  it.each([
     ['Off', 'off'],
     ['Waiting flame', 'waiting_flame'],
     ['Power on', 'power_on'],
@@ -151,6 +165,20 @@ describe('readStove', () => {
   it('lists the active alarms', () => {
     const view = readStove(states({ [EXPECTED.alarms!]: { state: 'Failed ignition, No pellets' } }), EXPECTED);
     expect(view.alarms).toEqual(['Failed ignition', 'No pellets']);
+  });
+
+  it('lists the active alarms of the integration 2.1, from their keys', () => {
+    const alarms = {
+      state: 'failed_ignition',
+      attributes: { active_alarms: ['failed_ignition', 'no_pellets', 'new_one'] },
+    };
+    const view = readStove(states({ [EXPECTED.alarms!]: alarms }), EXPECTED);
+    expect(view.alarms).toEqual(['Failed ignition', 'No pellets', 'new_one']);
+  });
+
+  it('has no alarm when the alarms sensor of the integration 2.1 is none', () => {
+    const alarms = { state: 'none', attributes: { active_alarms: [] } };
+    expect(readStove(states({ [EXPECTED.alarms!]: alarms }), EXPECTED).alarms).toEqual([]);
   });
 
   it.each([
