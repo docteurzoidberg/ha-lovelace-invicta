@@ -19,7 +19,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/images/fr/card.png" alt="La carte d'un poêle en chauffe" width="460">
+  <img src="docs/images/fr/card-2.1.png" alt="La carte d'un poêle en chauffe" width="460">
 </p>
 
 Elle lit les entités de l'[intégration Invicta WiNET](https://github.com/docteurzoidberg/ha-invicta/blob/master/README.fr.md),
@@ -69,7 +69,7 @@ qui dialogue avec le module Wi-Fi WiNET Control du poêle.
 
 | Trois couleurs | Éditeur visuel |
 |:---:|:---:|
-| <img src="docs/images/fr/colours.png" alt="La carte en rouge, noir et gris" width="420"> | <img src="docs/images/fr/editor.png" alt="L'éditeur visuel" width="420"> |
+| <img src="docs/images/fr/colours-2.1.png" alt="La carte en rouge, noir et gris" width="420"> | <img src="docs/images/fr/editor-2.1.png" alt="L'éditeur visuel" width="420"> |
 
 ## 📦 Installation
 

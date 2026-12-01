@@ -19,7 +19,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/images/card.png" alt="The card on a heating stove" width="460">
+  <img src="docs/images/card-2.1.png" alt="The card on a heating stove" width="460">
 </p>
 
 It reads the entities of the [Invicta WiNET integration](https://github.com/docteurzoidberg/ha-invicta), which talks
@@ -68,7 +68,7 @@ to the WiNET Control Wi-Fi module of the stove.
 
 | Three colours | Visual editor |
 |:---:|:---:|
-| <img src="docs/images/colours.png" alt="The card in red, black and grey" width="420"> | <img src="docs/images/editor.png" alt="The visual editor" width="420"> |
+| <img src="docs/images/colours-2.1.png" alt="The card in red, black and grey" width="420"> | <img src="docs/images/editor-2.1.png" alt="The visual editor" width="420"> |
 
 ## 📦 Installation
 
