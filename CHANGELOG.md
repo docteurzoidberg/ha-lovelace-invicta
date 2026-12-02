@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.1.1 - 2026-12-02
+
+### Changed
+
+- Status 7 (stand-by) is shown as "Waiting to restart" (French: "Attente de rallumage"), as the stove's panel and the
+  integration 2.2 say.
+
 ## 2.1.0 - 2026-12-01
 
 ### Changed

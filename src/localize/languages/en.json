@@ -29,7 +29,7 @@
     "work": "Heating",
     "brazier_cleaning": "Brazier cleaning",
     "final_cleaning": "Final cleaning",
-    "standby": "Stand-by",
+    "standby": "Waiting to restart",
     "alarm": "Alarm",
     "alarm_memory": "Alarm memory",
     "unknown": "Unknown"

@@ -124,7 +124,7 @@ describe('rendering', () => {
   it('uses the configured name', async () => {
     const card = await mount(fakeHass('Standby', 'No alarm', 'en'), { name: 'Living room' });
     expect(text(card)).toContain('Living room');
-    expect(text(card)).toContain('Stand-by');
+    expect(text(card)).toContain('Waiting to restart');
   });
 
   it('re-renders only when a stove entity changes', async () => {
